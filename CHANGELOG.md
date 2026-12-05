@@ -33,6 +33,17 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.4.4]
+
+<!-- Draft generated from first-parent history v0.4.3..46151237d9ec067d6eceb278da026098c29b5341 (first-parent, exclusive of tag); release-base 46151237d9ec067d6eceb278da026098c29b5341. Review and curate before publication. -->
+
+### Changes
+
+- build(deps): bump the workspace-dependencies group with 7 updates (#354)
+- build(deps): bump the github-actions group with 2 updates (#356)
+- build(deps): bump the go-modules group in /apps/api with 2 updates (#357)
+- build(deps): bump the workspace-dependencies group across 1 directory with 18 updates (#361)
+
 ## [0.4.3]
 
 <!-- Draft generated from first-parent history v0.4.2..290aefa8d37ec276afa869d16817514f77f3cac5 (first-parent, exclusive of tag); release-base 290aefa8d37ec276afa869d16817514f77f3cac5. Review and curate before publication. -->
