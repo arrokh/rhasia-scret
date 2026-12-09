@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import test from "node:test";
 
@@ -18,6 +18,32 @@ const archiverUtilsRequire = createRequire(archiverRequire.resolve("archiver-uti
 const glob = archiverUtilsRequire("glob");
 const eslintRequire = createRequire(apiRequire.resolve("eslint"));
 const { Minimatch } = eslintRequire("minimatch");
+
+function resolvedPackageVersion(consumerRequire, dependency) {
+  let directory = dirname(consumerRequire.resolve(dependency));
+
+  for (;;) {
+    const manifestPath = join(directory, "package.json");
+    if (fs.existsSync(manifestPath)) {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      if (manifest.name === dependency) return manifest.version;
+    }
+
+    const parentDirectory = dirname(directory);
+    if (parentDirectory === directory) throw new Error(`Could not find package manifest for ${dependency}`);
+    directory = parentDirectory;
+  }
+}
+
+test("open Dependabot advisories resolve to patched dependency versions", () => {
+  assert.equal(resolvedPackageVersion(eslintRequire, "cross-spawn"), "7.1.2");
+  assert.equal(resolvedPackageVersion(archiverUtilsRequire, "glob"), "14.0.6");
+  assert.equal(resolvedPackageVersion(eslintRequire, "minimatch"), "11.0.10");
+
+  const lockfile = fs.readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8");
+  assert.doesNotMatch(lockfile, /^  terser@5\.51\.2:/m);
+  assert.match(lockfile, /^  terser: 5\.51\.3$/m);
+});
 
 test("modern minimatch bounds optimization-level-2 pattern amplification", () => {
   const matcher = new Minimatch(Array(6).fill("**/../a/b").join("/"), {

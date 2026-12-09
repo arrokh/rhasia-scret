@@ -3,8 +3,15 @@ packages:
   - "packages/*"
 
 overrides:
-  # Fix GHSA-3g3m-2fjr-6pw4; archiver-utils uses the retained CommonJS sync API.
-  "archiver-utils>glob": 14.0.3
+  # Fix GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g, and GHSA-qxr8-q827-836c;
+  # archiver-utils uses the retained CommonJS sync API.
+  "archiver-utils>glob": 14.0.6
+  # Fix three Windows command-injection advisories in cross-spawn callers.
+  "cross-spawn@>=7.0.0 <7.1.2": 7.1.2
+  # Fix GHSA-6jpm-p5cq-9q44 in Vite's source-map minifier.
+  terser: 5.51.3
+  # Fix GHSA-3924-r96c-gp9w in modern Minimatch callers.
+  "minimatch@>=11.0.6 <=11.0.9": 11.0.10
   # Fix GHSA-g3hv-75wg-m249 in callers of the modern named-export API.
   # v3/v5 callers need the legacy callable API and have no optimizationLevel=2.
   "minimatch@>=9 <11.0.1": 11.0.4
