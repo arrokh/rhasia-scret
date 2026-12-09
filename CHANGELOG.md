@@ -33,6 +33,20 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.4.5]
+
+<!-- Draft generated from first-parent history v0.4.4..55509d5cca9bb4f70cc7103eac4bb3978150391e (first-parent, exclusive of tag); release-base 55509d5cca9bb4f70cc7103eac4bb3978150391e. Review and curate before publication. -->
+
+### Changes
+
+- build(deps): bump the workspace-dependencies group across 1 directory with 18 updates (#373)
+- build(deps): bump node from 24.19.0-alpine3.24 to 26.14.0-alpine3.24 in /apps/web (#366)
+- build(deps): bump alpine from 3.24.4 to 3.25.0 in /apps/api (#370)
+- build(deps): bump alpine from 3.24.4 to 3.25.0 in /apps/web (#371)
+- build(deps): bump github.com/oapi-codegen/runtime from 1.9.1 to 1.10.0 in /apps/api in the go-modules group (#374)
+- build(deps): bump the github-actions group across 1 directory with 3 updates (#369)
+- security(deps): resolve open Dependabot alerts (#375)
+
 ## [0.4.4]
 
 <!-- Draft generated from first-parent history v0.4.3..46151237d9ec067d6eceb278da026098c29b5341 (first-parent, exclusive of tag); release-base 46151237d9ec067d6eceb278da026098c29b5341. Review and curate before publication. -->
