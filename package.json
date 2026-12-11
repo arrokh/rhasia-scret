@@ -90,7 +90,7 @@
     "esbuild": "0.28.2",
     "fast-uri": "4.2.4",
     "ip-address": "10.7.7",
-    "lint-staged": "17.6.3",
+    "lint-staged": "17.7.0",
     "prettier": "3.10.2",
     "vite": "8.4.1",
     "zod": "^4.6.7"
