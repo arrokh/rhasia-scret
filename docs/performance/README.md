@@ -28,6 +28,8 @@ A staging/preview production run can set `PERFORMANCE_EXTERNAL_SERVER=1`, `PERFO
 
 The versioned baseline is kept beside this README. The current route-bundle report is generated under ignored `test-results/performance/`.
 
+The Web package imports Radix primitives through component subpaths and currently pins `radix-ui` at 1.8.3. In the measured Next 16.5.1 production build, 1.8.3 was 226,957 gzip bytes; 1.8.4 was 227,311, above the 227,000-byte limit. Re-measure before advancing the pin.
+
 Generate and enforce the implementation budgets after `pnpm run build` with:
 
 ```bash

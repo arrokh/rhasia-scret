@@ -177,7 +177,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.4
+          go-version: 1.27.5
           cache-dependency-path: apps/api/go.sum
       - name: Mark job-owned synthetic database scope
         shell: bash
@@ -309,7 +309,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.4
+          go-version: 1.27.5
           cache-dependency-path: apps/api/go.sum
       - name: Install Playwright system dependencies
         run: pnpm --filter @rhasia-scret/web exec playwright install-deps "${{ matrix.browser }}"
@@ -398,7 +398,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.4
+          go-version: 1.27.5
           cache-dependency-path: apps/api/go.sum
       - name: Mark job-owned synthetic database scope
         shell: bash
@@ -499,7 +499,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: 1.27.4
+          go-version: 1.27.5
           cache-dependency-path: apps/api/go.sum
       - name: Mark job-owned synthetic database scope
         shell: bash
