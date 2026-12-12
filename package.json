@@ -73,7 +73,7 @@
     "sqitch:deploy": "node tools/sqitch-operation.mjs deploy",
     "sqitch:verify": "node tools/sqitch-operation.mjs verify",
     "verify:deployment-config": "node tools/verify-deployment-config.mjs",
-    "generate:api-contract": "pnpm --filter @rhasia-scret/api-contract run generate:routes && cd apps/api && mise exec go@1.27.4 -- go generate ./...",
+    "generate:api-contract": "pnpm --filter @rhasia-scret/api-contract run generate:routes && cd apps/api && mise exec go@1.27.5 -- go generate ./...",
     "verify:api-contract": "pnpm --filter @rhasia-scret/api-contract run verify:generated && node tools/verify-api-go-codegen.mjs",
     "verify:build-output": "pnpm --filter @rhasia-scret/web verify:build-output",
     "verify:dependency-licenses": "pnpm --filter @rhasia-scret/web verify:dependency-licenses",

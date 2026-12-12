@@ -138,7 +138,7 @@ await waitForChildrenToExit();
 
 async function run(apiEnvironment, webEnvironment, apiOnly) {
   if (stopping) return;
-  const api = startChild("api", ["exec", "go@1.27.4", "--", "go", "run", "./cmd/api", "serve"], apiEnvironment, {
+  const api = startChild("api", ["exec", "go@1.27.5", "--", "go", "run", "./cmd/api", "serve"], apiEnvironment, {
     command: miseCommand,
     directory: apiDirectory,
   });

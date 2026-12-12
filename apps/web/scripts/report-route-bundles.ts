@@ -2,6 +2,7 @@ import { gzipSync } from "node:zlib";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { parseClientReferenceManifest } from "./client-reference-manifest";
 
 const routeManifests = {
   "/vaults": "server/app/vaults/page_client-reference-manifest.js",
@@ -16,10 +17,6 @@ const budgets = {
   gzipBytes: 227_000,
 } as const;
 
-type ClientReferenceManifest = {
-  clientModules: Record<string, { chunks?: string[] }>;
-};
-
 function argument(name: string, fallback?: string): string {
   const index = process.argv.indexOf(name);
   const value = index >= 0 ? process.argv[index + 1] : fallback;
@@ -27,11 +24,8 @@ function argument(name: string, fallback?: string): string {
   return value;
 }
 
-function parseManifest(path: string): ClientReferenceManifest {
-  const source = readFileSync(path, "utf8").trim();
-  const assignment = source.indexOf(" = {");
-  if (assignment < 0 || !source.endsWith(";")) throw new Error(`Unsupported client reference manifest: ${path}`);
-  return JSON.parse(source.slice(assignment + 3, -1)) as ClientReferenceManifest;
+function parseManifest(path: string) {
+  return parseClientReferenceManifest(readFileSync(path, "utf8"));
 }
 
 function chunkPath(buildDirectory: string, publicPath: string): string {

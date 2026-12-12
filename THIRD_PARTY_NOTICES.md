@@ -49,10 +49,12 @@ release owner must review the package terms before shipping.
 The Go module graph is checked with pinned `govulncheck` v1.8.0 and
 `go-licenses` v2.0.1 during `pnpm run verify:api-go`. The license check ignores
 only the first-party Go module and rejects forbidden or unknown dependency
-license types. The last verification found no reachable Go vulnerabilities and
-no forbidden or unknown licenses. Go 1.27.3's standard-library finding
-GO-2026-6859 was fixed by upgrading the pinned toolchain to Go 1.27.4. Review
-new or updated module terms and advisories with each dependency change.
+license types. Go 1.27.3's standard-library finding GO-2026-6859 was fixed by upgrading
+the pinned toolchain to Go 1.27.4. A later scan found six standard-library
+vulnerabilities in Go 1.27.4; upgrading to Go 1.27.5 fixed those findings. The
+most recent verification found no reachable Go vulnerabilities and no
+forbidden or unknown licenses. Review new or updated module terms and
+advisories with each dependency change.
 
 ## Copied snippets and future additions
 

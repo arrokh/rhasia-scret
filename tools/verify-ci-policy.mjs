@@ -128,8 +128,8 @@ if (/api-parity|test:parity:|Generate Prisma parity/.test(`${ci}\n${releaseEvide
   failures.push("CI and release-evidence workflows must not depend on the retired TypeScript/Prisma oracle");
 if (!/pnpm --filter @rhasia-scret\/api-test-tools run test:full/.test(ci))
   failures.push("CI quality must test the API tooling package without a Node API runtime");
-if (!/actions\/setup-go@[0-9a-f]{40}/.test(ci) || !/go-version: 1\.27\.4/.test(ci))
-  failures.push("CI must install the pinned Go 1.27.4 toolchain");
+if (!/actions\/setup-go@[0-9a-f]{40}/.test(ci) || !/go-version: 1\.27\.5/.test(ci))
+  failures.push("CI must install the pinned Go 1.27.5 toolchain");
 if (/pnpm run format:check/.test(ci)) failures.push("CI must not duplicate the dedicated Format workflow");
 
 const ciTimeoutCount = (ci.match(/^\s+timeout-minutes: 8$/gm) ?? []).length;
@@ -202,7 +202,7 @@ requireText(
 requireText(
   ".github/workflows/codeql.yml",
   codeql,
-  /go-version:\s*1\.27\.4[\s\S]*?cache-dependency-path:\s*apps\/api\/go\.sum/,
+  /go-version:\s*1\.27\.5[\s\S]*?cache-dependency-path:\s*apps\/api\/go\.sum/,
   "use the pinned Go toolchain for CodeQL",
 );
 requireText(
