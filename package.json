@@ -86,13 +86,13 @@
   },
   "devDependencies": {
     "braces": "3.0.3",
-    "dependency-cruiser": "^18.9.0",
+    "dependency-cruiser": "^18.9.1",
     "esbuild": "0.28.2",
     "fast-uri": "4.2.4",
     "ip-address": "10.7.7",
     "lint-staged": "17.7.0",
     "prettier": "3.10.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "zod": "^4.6.7"
   },
   "lint-staged": {
