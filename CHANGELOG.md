@@ -33,6 +33,19 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.4.6]
+
+<!-- Draft generated from first-parent history v0.4.5..7f26ebf320fd73c14b14df0c2babc78ff2e3a9f6 (first-parent, exclusive of tag); release-base 7f26ebf320fd73c14b14df0c2babc78ff2e3a9f6. Review and curate before publication. -->
+
+### Changes
+
+- build(deps): bump the workspace-dependencies group across 1 directory with 8 updates (#378)
+- build(deps): bump the github-actions group with 2 updates (#380)
+- build(deps): bump node from 24.19.0-alpine3.24 to 26.15.0-alpine3.24 in /apps/web (#381)
+- build(deps): bump github.com/labstack/echo/v5 from 5.4.7 to 5.5.0 in /apps/api in the go-modules group (#383)
+- build(deps): bump the workspace-dependencies group across 1 directory with 17 updates (#385)
+- fix: preserve OTP copy confirmation on refresh (#386)
+
 ## [0.4.5]
 
 <!-- Draft generated from first-parent history v0.4.4..55509d5cca9bb4f70cc7103eac4bb3978150391e (first-parent, exclusive of tag); release-base 55509d5cca9bb4f70cc7103eac4bb3978150391e. Review and curate before publication. -->
