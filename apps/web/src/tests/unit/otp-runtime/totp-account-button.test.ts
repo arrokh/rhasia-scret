@@ -107,6 +107,56 @@ describe("TotpAccountButton", () => {
     expect(container.querySelector("circle.stroke-success")).toBeNull();
   });
 
+  it("keeps copy confirmation visible when the OTP refreshes after copying", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:29.000Z"));
+    vi.stubGlobal("navigator", { clipboard: { writeText: mocks.writeText } });
+
+    let resolveClipboardWrite: (() => void) | undefined;
+    const clipboardWrite = new Promise<void>((resolve) => {
+      resolveClipboardWrite = resolve;
+    });
+    let resolveNextCode: ((result: { value: string; validUntil: Date }) => void) | undefined;
+    const nextCode = new Promise<{ value: string; validUntil: Date }>((resolve) => {
+      resolveNextCode = resolve;
+    });
+    mocks.generateTotp
+      .mockResolvedValueOnce({ value: "123456", validUntil: new Date("2026-01-01T00:00:30.000Z") })
+      .mockReturnValueOnce(nextCode);
+    mocks.writeText.mockReturnValueOnce(clipboardWrite);
+
+    const container = document.createElement("div");
+    root = createRoot(container);
+    await act(async () =>
+      root?.render(createElement(TotpAccountButton, { configuration: configuration(), vaultName: "Brankas Pribadi" })),
+    );
+    expect(container.textContent).toContain("123 456");
+
+    const copy = container.querySelector<HTMLButtonElement>('[aria-label^="Salin OTP"]');
+    await act(async () => {
+      copy?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mocks.writeText).toHaveBeenCalledWith("123456");
+
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(mocks.generateTotp).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      resolveClipboardWrite?.();
+      await clipboardWrite;
+    });
+    expect(container.textContent).toContain("Disalin");
+
+    await act(async () => {
+      resolveNextCode?.({ value: "654321", validUntil: new Date(Date.now() + 30_000) });
+      await nextCode;
+    });
+    expect(container.querySelector('[aria-label="OTP saat ini"]')?.textContent).toBe("654 321");
+    expect(container.textContent).toContain("Disalin");
+  });
+
   it("does not copy a Shared Vault code after confirmed authorization denial", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("navigator", { clipboard: { writeText: mocks.writeText } });

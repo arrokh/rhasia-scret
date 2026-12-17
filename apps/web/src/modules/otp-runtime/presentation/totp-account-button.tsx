@@ -59,7 +59,9 @@ export function TotpAccountButton({
       .then((next) => {
         if (!active) return;
         setCode((current) => {
-          if (current && current !== next.value) setStatus("idle");
+          if (current && current !== next.value) {
+            setStatus((currentStatus) => (currentStatus === "copied" ? currentStatus : "idle"));
+          }
           return next.value;
         });
       })
