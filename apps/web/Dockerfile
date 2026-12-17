@@ -6,8 +6,7 @@ ENV PNPM_HOME=/pnpm
 ENV PATH=${PNPM_HOME}:${PATH}
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN apk add --no-cache ca-certificates libc6-compat openssl \
-  && corepack enable \
-  && corepack prepare pnpm@11.17.0 --activate \
+  && npm install --global pnpm@11.17.0 \
   && pnpm config set store-dir /pnpm/store
 WORKDIR /workspace
 
