@@ -336,10 +336,7 @@ function assertVersionAlignment(root) {
 }
 
 function runReleaseChecks(root) {
-  run("pnpm", ["run", "test:release-process"], root);
-  run("pnpm", ["run", "verify:ci-policy"], root);
-  run("pnpm", ["run", "verify:version-alignment"], root);
-  run("pnpm", ["run", "format:check"], root);
+  // The full gate includes these release checks; running them separately repeats work.
   run("pnpm", ["run", "test:full"], root);
 }
 

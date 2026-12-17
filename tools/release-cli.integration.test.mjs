@@ -160,19 +160,10 @@ function remoteBranchSha(root, branch) {
 
 function assertReleaseChecksRun(path, expectedRuns) {
   const lines = readFileSync(path, "utf8").trim().split("\n");
-  for (const command of [
-    "run test:release-process",
-    "run verify:ci-policy",
-    "run verify:version-alignment",
-    "run format:check",
-    "run test:full",
-  ]) {
-    assert.equal(
-      lines.filter((line) => line === command).length,
-      expectedRuns,
-      `${command} should run ${expectedRuns} time(s)`,
-    );
-  }
+  assert.deepEqual(
+    lines,
+    Array.from({ length: expectedRuns }, () => "run test:full"),
+  );
 }
 
 function createRepositoryFixture() {

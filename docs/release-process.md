@@ -42,7 +42,7 @@ pnpm release:minor
 pnpm release:major
 ```
 
-Choose the bump explicitly. The command fetches `origin/main` and tags, requires local `main` to match `origin/main`, and refuses dirty worktrees, duplicate candidates, existing branches, or an already-published version. It updates only top-level package `version` fields and drafts changelog entries from first-parent history after the latest release tag. It preserves older entries and `[Unreleased]`, then creates `infra/chore/prepare-release-vX.Y.Z`, commits with DCO sign-off, runs the release checks and full repository gate, pushes the branch, and opens a non-draft PR titled `[infra][chore] Prepare release vX.Y.Z`.
+Choose the bump explicitly. The command fetches `origin/main` and tags, requires local `main` to match `origin/main`, and refuses dirty worktrees, duplicate candidates, existing branches, or an already-published version. It updates only top-level package `version` fields and drafts changelog entries from first-parent history after the latest release tag. It preserves older entries and `[Unreleased]`, then creates `infra/chore/prepare-release-vX.Y.Z`, commits with DCO sign-off, runs `pnpm run test:full` once (including the release checks and parallel workspace gates), pushes the branch, and opens a non-draft PR titled `[infra][chore] Prepare release vX.Y.Z`.
 
 All `release:*` commands disable Git and GitHub CLI output pagers for their subprocesses, including checks. Output stays in the terminal without opening an interactive viewer or waiting for `q`. This does not skip validation, authentication, or PR review.
 
@@ -50,9 +50,9 @@ Review and curate the generated changelog in the PR before merging. The automati
 
 ## Updating a release candidate
 
-Run `pnpm release:update` on the dedicated candidate branch, never on `main`. The command accepts only a release branch named `infra/chore/prepare-release-vX.Y.Z` with the matching release-preparation commit or open PR. It merges the latest `origin/main`, appends missing first-parent commit subjects to the candidate's `### Changes` section, preserves existing curated notes, advances the changelog baseline marker, reruns release checks and the full repository gate, then pushes the branch. For an existing PR, it updates the managed baseline/commit section in the description while preserving maintainer text outside that section. If the release branch has no PR yet, the command creates one with the required title and `main` base.
+Run `pnpm release:update` on the dedicated candidate branch, never on `main`. The command accepts only a release branch named `infra/chore/prepare-release-vX.Y.Z` with the matching release-preparation commit or open PR. It merges the latest `origin/main`, appends missing first-parent commit subjects to the candidate's `### Changes` section, preserves existing curated notes, advances the changelog baseline marker, then runs `pnpm run test:full` once and pushes the branch. For an existing PR, it updates the managed baseline/commit section in the description while preserving maintainer text outside that section. If the release branch has no PR yet, the command creates one with the required title and `main` base.
 
-The command stops on merge conflicts, missing or edited release markers, an unrelated branch/PR, a changed published version, or out-of-scope files. It does not force-push or rewrite branch history. Resolve conflicts without discarding user edits, commit the resolved merge, then rerun the command from the release branch.
+The command stops on merge conflicts, missing or edited release markers, an unrelated branch/PR, a changed published version, or out-of-scope files. After refreshing the candidate it runs `pnpm run test:full` once, which includes the release checks and parallel workspace gates. It does not force-push or rewrite branch history. Resolve conflicts without discarding user edits, commit the resolved merge, then rerun the command from the release branch.
 
 ## Exact-SHA publication workflow
 
