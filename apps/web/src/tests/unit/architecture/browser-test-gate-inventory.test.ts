@@ -52,7 +52,9 @@ describe("browser test gate inventory", () => {
   it("runs the two development suites in isolated directories and ports before the PWA suite", () => {
     const runner = readFileSync(resolve(process.cwd(), "scripts/run-browser-suite.ts"), "utf8");
     const gate = readFileSync(resolve(process.cwd(), "scripts/run-browser-gate.ts"), "utf8");
+    const smokeConfig = readFileSync(resolve(process.cwd(), "playwright.config.ts"), "utf8");
 
+    expect(smokeConfig).toContain("workers: configuredPlaywrightWorkers(2)");
     expect(runner).toContain('distDir: ".next/browser-smoke"');
     expect(runner).toContain('distDir: ".next/browser-e2e"');
     expect(runner).toContain("portOffset: 1");

@@ -36,7 +36,8 @@ export default defineConfig({
   testDir: "src/tests/browser",
   testMatch: [...smokeBrowserSpecs],
   fullyParallel: configuredPlaywrightFullyParallel(false),
-  workers: configuredPlaywrightWorkers(3),
+  // Keep dev-server HMR from interrupting smoke-page hydration under local parallel load.
+  workers: configuredPlaywrightWorkers(2),
   timeout: 60_000,
   projects: supportedBrowserProjects,
   use: {
