@@ -3,9 +3,6 @@ packages:
   - "packages/*"
 
 overrides:
-  # Fix GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g, and GHSA-qxr8-q827-836c;
-  # archiver-utils uses the retained CommonJS sync API.
-  "archiver-utils>glob": 14.0.6
   # Fix three Windows command-injection advisories in cross-spawn callers.
   "cross-spawn@>=7.0.0 <7.1.2": 7.1.2
   # Fix GHSA-6jpm-p5cq-9q44 in Vite's source-map minifier.
