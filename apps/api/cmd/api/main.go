@@ -79,7 +79,7 @@ func runServer() error {
 	}
 	runtime, err := servercomposition.OpenRuntime(environment, logger)
 	if err != nil {
-		logger.Log("error", "api_startup_failed", map[string]any{"requestId": "startup"})
+		logger.Log("error", "api_startup_failed", map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(err)})
 		return errors.New("API startup failed")
 	}
 	defer runtime.Close()
@@ -123,7 +123,7 @@ func serveHTTPServer(port int, handler http.Handler, logger httpapi.APIEventLogg
 		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(ctx); err != nil {
-			logger.Log("error", "api_shutdown_failed", map[string]any{"requestId": "shutdown"})
+			logger.Log("error", "api_shutdown_failed", map[string]any{"requestId": "shutdown", "reason": httpapi.ErrorCategory(err)})
 			_ = server.Close()
 		}
 		return nil
@@ -131,7 +131,7 @@ func serveHTTPServer(port int, handler http.Handler, logger httpapi.APIEventLogg
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil
 		}
-		logger.Log("error", "api_listener_failed", map[string]any{"requestId": "startup"})
+		logger.Log("error", "api_listener_failed", map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(err)})
 		return errors.New("API listener failed")
 	}
 }

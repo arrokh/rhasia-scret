@@ -38,10 +38,11 @@ type APIEventLogger interface {
 }
 
 type JSONEventLogger struct {
-	Info  io.Writer
-	Warn  io.Writer
-	Error io.Writer
-	mu    sync.Mutex
+	Info   io.Writer
+	Warn   io.Writer
+	Error  io.Writer
+	mu     sync.Mutex
+	alerts databaseAlerts
 }
 
 func NewJSONEventLogger() *JSONEventLogger {
@@ -57,15 +58,18 @@ func (logger *JSONEventLogger) Log(level string, event string, fields map[string
 		output = logger.Warn
 	} else if level == "error" {
 		output = logger.Error
+	} else {
+		level = "info"
 	}
 	if output == nil {
 		return
 	}
 
-	values := make(map[string]any, len(fields)+1)
+	values := make(map[string]any, len(fields)+2)
+	values["level"] = level
 	values["event"] = event
 	for key, value := range fields {
-		if key != "event" {
+		if key != "event" && key != "level" {
 			values[key] = value
 		}
 	}
@@ -77,6 +81,17 @@ func (logger *JSONEventLogger) Log(level string, event string, fields map[string
 	logger.mu.Lock()
 	defer logger.mu.Unlock()
 	_, _ = output.Write(append(line, '\n'))
+	// The router also emits api_internal_error for the same failed request.
+	if level != "error" || event == "api_internal_error" {
+		return
+	}
+	reason, _ := fields["reason"].(string)
+	if logger.alerts.record(reason, time.Now()) {
+		_ = json.NewEncoder(output).Encode(map[string]any{
+			"event": "database_error_alert", "level": "error", "reason": reason,
+			"threshold": alertThreshold, "windowSeconds": int(alertWindow / time.Second),
+		})
+	}
 }
 
 func RequestID(ctx *echo.Context) string {
@@ -306,6 +321,21 @@ func headOnlyResponseBody(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
+type failureCategory string
+
+// RecordFailure preserves a bounded reason when a handler writes its own 5xx.
+func RecordFailure(ctx *echo.Context, err error) {
+	ctx.Set("apiFailureCategory", failureCategory(ErrorCategory(err)))
+}
+
+func logMethod(method string) string {
+	switch method {
+	case "GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS", "HEAD", "CONNECT", "TRACE":
+		return method
+	}
+	return "OTHER"
+}
+
 func requestLogging(logger APIEventLogger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ctx *echo.Context) error {
@@ -338,13 +368,21 @@ func requestLogging(logger APIEventLogger) echo.MiddlewareFunc {
 				level = "warn"
 			}
 			if logger != nil {
-				logger.Log(level, "api_request", map[string]any{
+				fields := map[string]any{
 					"requestId":  RequestID(ctx),
-					"method":     ctx.Request().Method,
+					"method":     logMethod(ctx.Request().Method),
 					"path":       path,
 					"status":     status,
 					"durationMs": time.Since(startedAt).Milliseconds(),
-				})
+				}
+				if status >= 500 {
+					if err != nil {
+						fields["reason"] = ErrorCategory(err)
+					} else if reason, ok := ctx.Get("apiFailureCategory").(failureCategory); ok {
+						fields["reason"] = string(reason)
+					}
+				}
+				logger.Log(level, "api_request", fields)
 			}
 			return err
 		}

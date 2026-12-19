@@ -82,7 +82,7 @@ func writeHTTPError(logger APIEventLogger, err error, ctx *echo.Context) {
 	}
 
 	if logger != nil {
-		logger.Log("error", "api_internal_error", map[string]any{"requestId": RequestID(ctx)})
+		logger.Log("error", "api_internal_error", map[string]any{"requestId": RequestID(ctx), "reason": ErrorCategory(err)})
 	}
 	_ = ctx.JSON(http.StatusInternalServerError, ApiError{Error: "internal_error"})
 }

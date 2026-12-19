@@ -3,10 +3,24 @@ package postgres
 import (
 	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5"
 	"net/url"
 	"testing"
 	"time"
 )
+
+func TestRuntimePoolDisablesSessionCaches(t *testing.T) {
+	for _, params := range []string{"", "&default_query_exec_mode=cache_statement&statement_cache_capacity=64&description_cache_capacity=64"} {
+		config, err := ParseRuntimePoolConfig("postgresql://127.0.0.1:5432/synthetic?sslmode=disable" + params)
+		if err != nil {
+			t.Fatal("invalid synthetic pool configuration")
+		}
+		c := config.ConnConfig
+		if c.DefaultQueryExecMode != pgx.QueryExecModeExec || c.StatementCacheCapacity != 0 || c.DescriptionCacheCapacity != 0 {
+			t.Fatal("runtime pool must not rely on session caches")
+		}
+	}
+}
 
 func TestParseRuntimePoolConfigStripsOnlySupportedPrismaSchemaParameter(t *testing.T) {
 	t.Parallel()

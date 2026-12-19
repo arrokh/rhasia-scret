@@ -1,6 +1,7 @@
 package servercomposition
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -227,6 +228,27 @@ func TestVercelProductionTargetValidatesAuthDespiteDevelopmentRuntimeEnvironment
 	handler.ServeHTTP(response, apiRequest)
 	if response.Code != http.StatusServiceUnavailable || strings.TrimSpace(response.Body.String()) != `{"error":"authentication_misconfigured"}` || openAttempts != 0 {
 		t.Fatalf("production auth response=%d %s runtime attempts=%d", response.Code, response.Body.String(), openAttempts)
+	}
+}
+
+func TestVercelAlertsOnFailedDatabaseAttemptsNotBackoffRequests(t *testing.T) {
+	now := time.Unix(100, 0)
+	values := map[string]string{"AUTH_BACKEND": "none", "RHSIA_RUNTIME_ENV": "development"}
+	var output strings.Builder
+	logger := &httpapi.JSONEventLogger{Error: &output}
+	handler := newVercelHandler(func(name string) (string, bool) { v, ok := values[name]; return v, ok }, logger, func(config.Environment, httpapi.APIEventLogger) (*Runtime, error) {
+		return nil, httpapi.RedactDatabaseError("unavailable", context.DeadlineExceeded)
+	}, func() time.Time { return now })
+	for attempt := 1; attempt <= 3; attempt++ {
+		for i := 0; i < 4; i++ {
+			if request(handler, "/v1/me").Code != 503 {
+				t.Fatal("expected unavailable runtime")
+			}
+		}
+		if strings.Count(output.String(), `"event":"api_runtime_unavailable"`) != attempt || strings.Count(output.String(), `"event":"database_error_alert"`) != attempt/3 || !strings.Contains(output.String(), `"reason":"database_timeout"`) {
+			t.Fatal("incorrect database failure or alert count")
+		}
+		now = now.Add(runtimeInitializationRetryDelay)
 	}
 }
 

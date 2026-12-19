@@ -444,7 +444,7 @@ func (handlers *IdentityHandlers) turnstileUnavailable(ctx *echo.Context, client
 func (handlers *IdentityHandlers) pwaSessionPollRateLimitUnavailable(ctx *echo.Context, cause error) error {
 	handlers.log(ctx, "error", "pwa_session_poll_rate_limit_unavailable", map[string]any{
 		"dependency": "anonymous_auth_rate_limiter",
-		"reason":     safeErrorCategory(cause),
+		"reason":     httpapi.ErrorCategory(cause),
 	})
 	ctx.Response().Header().Set("Retry-After", "5")
 	return writeAPIError(ctx, http.StatusServiceUnavailable, "rate_limit_unavailable")
@@ -454,7 +454,7 @@ func (handlers *IdentityHandlers) rateLimitUnavailable(ctx *echo.Context, client
 	handlers.log(ctx, "error", "magic_link_request_rate_limit_unavailable", map[string]any{
 		"dependency": "anonymous_auth_rate_limiter",
 		"client":     client,
-		"reason":     safeErrorCategory(cause),
+		"reason":     httpapi.ErrorCategory(cause),
 	})
 	ctx.Response().Header().Set("Retry-After", "5")
 	return writeAPIError(ctx, http.StatusServiceUnavailable, "rate_limit_unavailable")
@@ -480,6 +480,7 @@ func (handlers *IdentityHandlers) emailDeliveryFailed(ctx *echo.Context, client 
 		"client":     client,
 		"durationMs": time.Since(startedAt).Milliseconds(),
 		"errorType":  errorType,
+		"reason":     httpapi.ErrorCategory(cause),
 	})
 	return writeAPIError(ctx, http.StatusServiceUnavailable, "email_delivery_failed")
 }
@@ -490,13 +491,6 @@ func (handlers *IdentityHandlers) log(ctx *echo.Context, level string, event str
 	}
 	fields["requestId"] = httpapi.RequestID(ctx)
 	handlers.dependencies.Logger.Log(level, event, fields)
-}
-
-func safeErrorCategory(err error) string {
-	if err == nil {
-		return "dependency_unavailable"
-	}
-	return "dependency_error"
 }
 
 func writeAPIError(ctx *echo.Context, status int, code string) error {

@@ -35,16 +35,15 @@ notes follow the [repository release process](docs/release-process.md).
 
 ## [0.4.6]
 
-<!-- Draft generated from first-parent history v0.4.5..7f26ebf320fd73c14b14df0c2babc78ff2e3a9f6 (first-parent, exclusive of tag); release-base 7f26ebf320fd73c14b14df0c2babc78ff2e3a9f6. Review and curate before publication. -->
+<!-- Draft generated from first-parent history v0.4.5..aac0d219a29554d047b8565a97762fb170bf965a (first-parent, exclusive of tag); release-base aac0d219a29554d047b8565a97762fb170bf965a. Review and curate before publication. -->
 
 ### Changes
 
-- build(deps): bump the workspace-dependencies group across 1 directory with 8 updates (#378)
-- build(deps): bump the github-actions group with 2 updates (#380)
-- build(deps): bump node from 24.19.0-alpine3.24 to 26.15.0-alpine3.24 in /apps/web (#381)
-- build(deps): bump github.com/labstack/echo/v5 from 5.4.7 to 5.5.0 in /apps/api in the go-modules group (#383)
-- build(deps): bump the workspace-dependencies group across 1 directory with 17 updates (#385)
-- fix: preserve OTP copy confirmation on refresh (#386)
+- Preserve OTP copy confirmation when the code refreshes (#386).
+- Fix intermittent API failures when PostgreSQL transactions share a pooled connection (#392).
+- Add sanitized failure categories, explicit log levels and recurring database error alerts (#391, #393).
+- Test concurrent clients against PgBouncer in CI and avoid duplicate release checks (#388, #393).
+- Update workspace dependencies, GitHub Actions, the web container base image and Echo (#378, #380, #381, #383, #385).
 
 ## [0.4.5]
 
