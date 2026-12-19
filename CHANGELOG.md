@@ -33,6 +33,18 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.4.6]
+
+<!-- Draft generated from first-parent history v0.4.5..aac0d219a29554d047b8565a97762fb170bf965a (first-parent, exclusive of tag); release-base aac0d219a29554d047b8565a97762fb170bf965a. Review and curate before publication. -->
+
+### Changes
+
+- Preserve OTP copy confirmation when the code refreshes (#386).
+- Fix intermittent API failures when PostgreSQL transactions share a pooled connection (#392).
+- Add sanitized failure categories, explicit log levels and recurring database error alerts (#391, #393).
+- Test concurrent clients against PgBouncer in CI and avoid duplicate release checks (#388, #393).
+- Update workspace dependencies, GitHub Actions, the web container base image and Echo (#378, #380, #381, #383, #385).
+
 ## [0.4.5]
 
 <!-- Draft generated from first-parent history v0.4.4..55509d5cca9bb4f70cc7103eac4bb3978150391e (first-parent, exclusive of tag); release-base 55509d5cca9bb4f70cc7103eac4bb3978150391e. Review and curate before publication. -->
