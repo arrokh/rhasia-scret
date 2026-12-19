@@ -68,7 +68,7 @@ func runRetentionScheduler(ctx context.Context) error {
 		status, requestErr := requestRetentionPurge(requestContext, client, configuration.URL, configuration.Secret)
 		cancel()
 		if requestErr != nil {
-			fields := map[string]any{}
+			fields := map[string]any{"reason": httpapi.ErrorCategory(requestErr)}
 			if status != 0 {
 				fields["httpStatus"] = status
 			}
@@ -95,12 +95,12 @@ func requestRetentionPurge(ctx context.Context, client *http.Client, target *url
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return 0, errors.New("retention purge request could not be created")
+		return 0, httpapi.RedactError("retention purge request could not be created", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+secret)
 	response, err := client.Do(request)
 	if err != nil {
-		return 0, errors.New("retention purge request failed before receiving a response")
+		return 0, httpapi.RedactError("retention purge request failed before receiving a response", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {

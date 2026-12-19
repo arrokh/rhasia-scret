@@ -2,8 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -369,7 +370,9 @@ func TestRouterMapsNotFoundAndInternalErrorsWithoutLeakingDetails(t *testing.T) 
 	var errorLogs bytes.Buffer
 	logger := &JSONEventLogger{Info: &info, Warn: &warnings, Error: &errorLogs}
 	handlers := testOperationHandlers()
-	handlers["getMe"] = func(*echo.Context) error { return errors.New("synthetic internal detail") }
+	handlers["getMe"] = func(*echo.Context) error {
+		return fmt.Errorf("synthetic internal detail: %w", context.DeadlineExceeded)
+	}
 	router := newTestRouter(t, logger, handlers, "synthetic-proxy-secret")
 
 	notFoundResponse := httptest.NewRecorder()
@@ -396,6 +399,9 @@ func TestRouterMapsNotFoundAndInternalErrorsWithoutLeakingDetails(t *testing.T) 
 	}
 	if failureBody.Error != "internal_error" {
 		t.Fatalf("internal error = %q; want internal_error", failureBody.Error)
+	}
+	if strings.Count(errorLogs.String(), `"reason":"timeout"`) != 2 {
+		t.Fatal("expected timeout on request and internal error events")
 	}
 	if strings.Contains(errorLogs.String(), "synthetic internal detail") {
 		t.Fatalf("internal error details leaked to logs: %s", errorLogs.String())
