@@ -192,6 +192,11 @@ func syntheticProfile() apiService.EncryptedUserCryptoProfile {
 
 func insertSyntheticCryptoProfile(t *testing.T, pool *pgxpool.Pool, userID string, profile apiService.EncryptedUserCryptoProfile) {
 	t.Helper()
+	var publicKey *string
+	if profile.UserEncryptionPublicKey != nil {
+		value := string(profile.UserEncryptionPublicKey)
+		publicKey = &value
+	}
 	now := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
 	if _, err := pool.Exec(context.Background(), `
 		INSERT INTO user_crypto_profiles (
@@ -201,7 +206,7 @@ func insertSyntheticCryptoProfile(t *testing.T, pool *pgxpool.Pool, userID strin
 			created_at, updated_at
 		)
 		VALUES ($1, $2, $3, 1, $4, 1, $5, NULL, NULL, $6, $6)`,
-		userID, profile.VaultUnlockSalt, profile.WrappedUserRootKey, profile.EncryptedPersonalVaultKey, []byte(profile.UserEncryptionPublicKey), now); err != nil {
+		userID, profile.VaultUnlockSalt, profile.WrappedUserRootKey, profile.EncryptedPersonalVaultKey, publicKey, now); err != nil {
 		t.Fatalf("insert synthetic crypto profile: %v", err)
 	}
 }

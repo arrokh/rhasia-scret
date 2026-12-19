@@ -48,7 +48,7 @@ func (repository *RetentionPurgeRepository) PurgeExpiredAccounts(ctx context.Con
 		)
 		DELETE FROM authenticator_accounts AS account
 		WHERE account.id IN (SELECT id FROM expired)
-		RETURNING account.id`, now, apiEntity.AccountRecoveryWindow/(24*time.Hour), batchSize)
+		RETURNING account.id`, now, int(apiEntity.AccountRecoveryWindow/(24*time.Hour)), batchSize)
 	if err != nil {
 		return nil, fmt.Errorf("purge expired authenticator accounts: %w", err)
 	}

@@ -59,7 +59,10 @@ func OpenRuntime(environment config.Environment, logger httpapi.APIEventLogger) 
 		pool.Close()
 		return nil, httpapi.RedactError("API database is unavailable", err)
 	}
-	router, err := NewRouter(pool, environment, logger, time.Now)
+	if logger == nil {
+		logger = httpapi.NewJSONEventLogger()
+	}
+	router, err := NewRouter(pool, environment, poolEventLogger{APIEventLogger: logger, pool: pool}, time.Now)
 	if err != nil {
 		pool.Close()
 		return nil, err
