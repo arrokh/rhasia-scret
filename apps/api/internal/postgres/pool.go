@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -29,6 +30,11 @@ func ParseRuntimePoolConfig(databaseURL string) (*pgxpool.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse API database configuration: %w", err)
 	}
+	// Transaction poolers can assign a different backend on every transaction.
+	// Keep parameter binding without relying on session-local prepared statements.
+	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
+	config.ConnConfig.StatementCacheCapacity = 0
+	config.ConnConfig.DescriptionCacheCapacity = 0
 	config.MaxConns = APIConnectionLimit
 	// Bound idle health pings and replacement dials instead of pgxpool's untimed ping/two-minute dial defaults.
 	if config.ConnConfig.ConnectTimeout <= 0 && !hasDatabaseURLParameter(normalized, "connect_timeout") {

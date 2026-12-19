@@ -88,7 +88,7 @@ func (repository *UserCryptoProfileRepository) Register(ctx context.Context, use
 		WHERE user_id = $1
 		  AND user_encryption_public_key IS NULL
 		  AND encrypted_user_private_key IS NULL
-		  AND user_encryption_key_version IS NULL`, userID, publicKey, identity.EncryptedPrivateKey, identity.EncryptionVersion, repository.now())
+		  AND user_encryption_key_version IS NULL`, userID, string(publicKey), identity.EncryptedPrivateKey, identity.EncryptionVersion, repository.now())
 	if err != nil {
 		return false, fmt.Errorf("register user encryption identity: %w", err)
 	}

@@ -36,6 +36,16 @@ func ErrorCategory(err error) string {
 		return "timeout"
 	case errors.As(err, &state):
 		switch state.SQLState() {
+		case "23505":
+			return "database_unique_violation"
+		case "26000":
+			return "database_invalid_prepared_statement"
+		case "42P05":
+			return "database_duplicate_prepared_statement"
+		case "25P02":
+			return "database_transaction_aborted"
+		case "08006":
+			return "database_connection_failure"
 		case "53300":
 			return "database_capacity"
 		case "28000", "28P01":
@@ -48,7 +58,7 @@ func ErrorCategory(err error) string {
 			return "database_contention"
 		case "57014":
 			return "database_query_canceled"
-		case "08000", "08001", "08003", "08004", "08006", "57P01", "57P02", "57P03":
+		case "08000", "08001", "08003", "08004", "57P01", "57P02", "57P03":
 			return "database_unavailable"
 		}
 		return "database_error"
