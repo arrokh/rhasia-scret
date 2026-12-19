@@ -96,3 +96,21 @@ pnpm run test:full:container
 The container runner creates PostgreSQL itself, builds and runs the isolated Sqitch migration image to deploy/verify the baseline, materializes the checked-in schema-only legacy fixture in a separate logical database, compares the schema to the fresh baseline, and verifies log-only adoption leaves a sentinel unchanged. It runs Go persistence tests with `REQUIRE_DATABASE_INTEGRATION=1`, then removes the database container and volume plus the run-owned migration containers/image and verifies cleanup. Because both database URLs are overridden only after the disposable container starts, the development/local database cannot be selected by this command. `pnpm run test:hosted` and `pnpm run test:full:hosted` are the explicit underlying commands for a pre-provisioned database. GitHub Actions uses job-scoped PostgreSQL service containers instead of Testcontainers, applies and verifies the same Sqitch baseline before Go persistence tests, then runs the hosted gate with the same strict database-integration policy.
 
 The policy verifier checks the main and pull-request quality triggers, pull-request security triggers, permissions, pinned security actions, fork-safe conditions, and Dependabot coverage. It validates repository policy text; the commands above verify the GitHub-hosted branch protection and secret-scanning settings, while completed workflow runs remain commit-specific evidence.
+
+## Database provider upgrades
+
+For pgx, PostgreSQL, PgBouncer, provider or connection-mode changes, record the following in the PR. See [ADR 0064](adr/0064-transaction-pool-compatible-pgx.md).
+
+- [ ] Check provider and driver release notes for transaction mode, prepared statements, TLS, authentication, timeouts and connection limits. Confirm runtime and Sqitch endpoints remain separate without printing URLs.
+- [ ] Review parameter inference, nullability, arrays, timestamps, JSON and bytea. Keep explicit transactions and transaction-scoped locks. Check any new driver API for implicit prepare or session state.
+- [ ] Review the PgBouncer image version and multi-architecture digest in `apps/api/scripts/start-test-pgbouncer.sh`. Keep one backend, transaction pooling and prepared-statement tracking disabled.
+- [ ] Run `mise exec -- pnpm run test:full`. Verify both direct PostgreSQL and concurrent PgBouncer tests run and cleanup succeeds. The quality job passes the pooler port only to Go verification. A bare Go test without the wrapper can skip the pooler fixture.
+- [ ] Plan a rollback to the last compatible API build. After authorized rollout, check workspace sync, refresh and account creation with synthetic data. Watch database categories, not raw SQL or request content.
+
+## Database alerts and severity
+
+The API emits JSON with `level` set to `info` for successful requests, `warn` for 4xx and `error` for 5xx. Search the message for `"level":"warn"` or `"level":"error"` without restricting the dashboard Level filter. [Vercel runtime logs](https://vercel.com/docs/logs/runtime#level) can group messages or classify streams independently of the JSON field.
+
+Search production API logs for `database_error_alert`. Three errors with the same database category within five minutes produce one error-level alert. That category is muted for five minutes before counting resumes. The duplicate internal-error companion to a request is not counted. Startup failures count once per failed connection attempt, not once per cached 503. Only transport failures identified as database-specific count, not generic upstream timeouts. Each logger holds only recent timestamps per known category. Cold starts reset this state; multiple instances do not share it.
+
+On alert, compare the category and time with deployment changes and provider health. Check instance pool counts for pressure. For prepared-statement errors, verify the deployed driver mode and endpoint type. Never copy raw provider messages, URLs, identifiers or query data into incident reports. For external paging, route the alert event through an approved log integration; no destination or credentials are provisioned by CI.

@@ -20,7 +20,7 @@ func TestPoolLoggerOnlyAddsBoundedCountsOnError(t *testing.T) {
 	fields := map[string]any{"reason": "database_error"}
 	logger.Log("error", "api_internal_error", fields)
 	var record map[string]any
-	if json.Unmarshal(output.Bytes(), &record) != nil || len(record) != 6 || record["poolMaxConns"] != float64(5) || record["poolAcquiredConns"] != float64(0) || record["poolConstructingConns"] != float64(0) || record["poolIdleConns"] != float64(0) || record["reason"] != "database_error" {
+	if json.Unmarshal(output.Bytes(), &record) != nil || len(record) != 7 || record["level"] != "error" || record["poolMaxConns"] != float64(5) || record["poolAcquiredConns"] != float64(0) || record["poolConstructingConns"] != float64(0) || record["poolIdleConns"] != float64(0) || record["reason"] != "database_error" {
 		t.Fatal("unexpected error log fields")
 	}
 	output.Reset()

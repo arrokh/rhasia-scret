@@ -3,9 +3,37 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"syscall"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
+
+var databaseCategories = map[string]string{
+	"23505": "database_unique_violation",
+	"26000": "database_invalid_prepared_statement",
+	"42P05": "database_duplicate_prepared_statement",
+	"25P02": "database_transaction_aborted",
+	"08006": "database_connection_failure",
+	"53300": "database_capacity",
+	"28000": "database_authentication",
+	"28P01": "database_authentication",
+	"42501": "database_permission",
+	"42P01": "database_schema",
+	"42703": "database_schema",
+	"42883": "database_schema",
+	"40001": "database_contention",
+	"40P01": "database_contention",
+	"57014": "database_query_canceled",
+	"08000": "database_unavailable",
+	"08001": "database_unavailable",
+	"08003": "database_unavailable",
+	"08004": "database_unavailable",
+	"57P01": "database_unavailable",
+	"57P02": "database_unavailable",
+	"57P03": "database_unavailable",
+}
 
 type classifiedError struct {
 	message  string
@@ -19,8 +47,56 @@ func RedactError(message string, cause error) error {
 	return classifiedError{message: message, category: ErrorCategory(cause)}
 }
 
+// RedactDatabaseError is only for failures at a known database boundary.
+func RedactDatabaseError(message string, cause error) error {
+	return classifiedError{message: message, category: databaseCategory(ErrorCategory(cause))}
+}
+
+var databaseTransport = map[string]string{
+	"connection_refused": "database_connection_refused",
+	"connection_reset":   "database_connection_reset",
+	"dns_error":          "database_dns_error",
+	"network_error":      "database_network_error",
+	"timeout":            "database_timeout",
+	"dependency_error":   "database_error",
+}
+
+func databaseCategory(reason string) string {
+	if category, ok := databaseTransport[reason]; ok {
+		return category
+	}
+	return reason
+}
+
+// QueryTransportCategory accepts only errors observed by pgx during a query.
+// SQLSTATE failures and connection attempts already have their own event path.
+func QueryTransportCategory(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	category := ErrorCategory(err)
+	if category == "dependency_error" {
+		// pgx also uses EOF to signal a backend that closed during a read.
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return "database_connection_failure", true
+		}
+		return "", false
+	}
+	label, ok := databaseTransport[category]
+	return label, ok
+}
+
 // ErrorCategory emits only fixed labels, never driver text, SQLSTATE or addresses.
 func ErrorCategory(err error) string {
+	category := classifyError(err)
+	var connection *pgconn.ConnectError
+	if errors.As(err, &connection) {
+		return databaseCategory(category)
+	}
+	return category
+}
+
+func classifyError(err error) string {
 	var safe classifiedError
 	var state interface{ SQLState() string }
 	var dns *net.DNSError
@@ -35,31 +111,8 @@ func ErrorCategory(err error) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
 	case errors.As(err, &state):
-		switch state.SQLState() {
-		case "23505":
-			return "database_unique_violation"
-		case "26000":
-			return "database_invalid_prepared_statement"
-		case "42P05":
-			return "database_duplicate_prepared_statement"
-		case "25P02":
-			return "database_transaction_aborted"
-		case "08006":
-			return "database_connection_failure"
-		case "53300":
-			return "database_capacity"
-		case "28000", "28P01":
-			return "database_authentication"
-		case "42501":
-			return "database_permission"
-		case "42P01", "42703", "42883":
-			return "database_schema"
-		case "40001", "40P01":
-			return "database_contention"
-		case "57014":
-			return "database_query_canceled"
-		case "08000", "08001", "08003", "08004", "57P01", "57P02", "57P03":
-			return "database_unavailable"
+		if category, ok := databaseCategories[state.SQLState()]; ok {
+			return category
 		}
 		return "database_error"
 	case errors.Is(err, syscall.ECONNREFUSED):

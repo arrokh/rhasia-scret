@@ -49,18 +49,18 @@ func OpenRuntime(environment config.Environment, logger httpapi.APIEventLogger) 
 	if _, err := readAuthConfiguration(environment); err != nil {
 		return nil, err
 	}
-	pool, err := postgres.OpenPool(databaseURL)
+	if logger == nil {
+		logger = httpapi.NewJSONEventLogger()
+	}
+	pool, err := postgres.OpenPool(databaseURL, queryFailureTracer{logger: logger})
 	if err != nil {
-		return nil, httpapi.RedactError("API database pool could not be created", err)
+		return nil, httpapi.RedactDatabaseError("API database pool could not be created", err)
 	}
 	startupContext, cancel := context.WithTimeout(context.Background(), postgresStartupTimeout)
 	defer cancel()
 	if err := pool.Ping(startupContext); err != nil {
 		pool.Close()
-		return nil, httpapi.RedactError("API database is unavailable", err)
-	}
-	if logger == nil {
-		logger = httpapi.NewJSONEventLogger()
+		return nil, httpapi.RedactDatabaseError("API database is unavailable", err)
 	}
 	router, err := NewRouter(pool, environment, poolEventLogger{APIEventLogger: logger, pool: pool}, time.Now)
 	if err != nil {
@@ -150,7 +150,8 @@ func newVercelHandler(lookup config.LookupEnv, logger httpapi.APIEventLogger, op
 			return
 		}
 		runtimeMutex.Lock()
-		if runtime == nil && (runtimeErr == nil || !now().Before(runtimeRetryAt)) {
+		attempted := runtime == nil && (runtimeErr == nil || !now().Before(runtimeRetryAt))
+		if attempted {
 			runtime, runtimeErr = openRuntime(environment, logger)
 			if runtimeErr != nil {
 				runtimeRetryAt = now().Add(runtimeInitializationRetryDelay)
@@ -166,9 +167,10 @@ func newVercelHandler(lookup config.LookupEnv, logger httpapi.APIEventLogger, op
 			return
 		}
 		if activeRuntimeErr != nil || activeRuntime == nil {
-			runtimeFailureLogged.Do(func() {
+			// Count actual startup failures, not requests served from the retry backoff.
+			if attempted {
 				logger.Log("error", "api_runtime_unavailable", map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(activeRuntimeErr)})
-			})
+			}
 			apiUnavailableRouter.ServeHTTP(writer, normalized)
 			return
 		}

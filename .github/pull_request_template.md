@@ -25,4 +25,5 @@
 - [ ] The change preserves bounded-context and client/server boundaries.
 - [ ] Security-sensitive behavior has focused tests and an ADR when needed.
 - [ ] Database changes use Sqitch deploy/revert/verify scripts and respect exact-target authorization.
+- [ ] Driver, database or pooler upgrades follow the [database provider checklist](../docs/continuous-integration.md#database-provider-upgrades) when applicable.
 - [ ] Required CODEOWNERS review and maintainer approval are present.
