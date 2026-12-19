@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"syscall"
 
@@ -65,6 +66,24 @@ func databaseCategory(reason string) string {
 		return category
 	}
 	return reason
+}
+
+// QueryTransportCategory accepts only errors observed by pgx during a query.
+// SQLSTATE failures and connection attempts already have their own event path.
+func QueryTransportCategory(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	category := ErrorCategory(err)
+	if category == "dependency_error" {
+		// pgx also uses EOF to signal a backend that closed during a read.
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return "database_connection_failure", true
+		}
+		return "", false
+	}
+	label, ok := databaseTransport[category]
+	return label, ok
 }
 
 // ErrorCategory emits only fixed labels, never driver text, SQLSTATE or addresses.

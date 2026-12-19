@@ -49,7 +49,10 @@ func OpenRuntime(environment config.Environment, logger httpapi.APIEventLogger) 
 	if _, err := readAuthConfiguration(environment); err != nil {
 		return nil, err
 	}
-	pool, err := postgres.OpenPool(databaseURL)
+	if logger == nil {
+		logger = httpapi.NewJSONEventLogger()
+	}
+	pool, err := postgres.OpenPool(databaseURL, queryFailureTracer{logger: logger})
 	if err != nil {
 		return nil, httpapi.RedactDatabaseError("API database pool could not be created", err)
 	}
@@ -58,9 +61,6 @@ func OpenRuntime(environment config.Environment, logger httpapi.APIEventLogger) 
 	if err := pool.Ping(startupContext); err != nil {
 		pool.Close()
 		return nil, httpapi.RedactDatabaseError("API database is unavailable", err)
-	}
-	if logger == nil {
-		logger = httpapi.NewJSONEventLogger()
 	}
 	router, err := NewRouter(pool, environment, poolEventLogger{APIEventLogger: logger, pool: pool}, time.Now)
 	if err != nil {

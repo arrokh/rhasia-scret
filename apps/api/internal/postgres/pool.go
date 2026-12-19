@@ -46,11 +46,12 @@ func ParseRuntimePoolConfig(databaseURL string) (*pgxpool.Config, error) {
 	return config, nil
 }
 
-func OpenPool(databaseURL string) (*pgxpool.Pool, error) {
+func OpenPool(databaseURL string, tracer pgx.QueryTracer) (*pgxpool.Pool, error) {
 	config, err := ParseRuntimePoolConfig(databaseURL)
 	if err != nil {
 		return nil, err
 	}
+	config.ConnConfig.Tracer = tracer
 	pool, err := pgxpool.NewWithConfig(context.Background(), config)
 	if err != nil {
 		return nil, fmt.Errorf("create API database pool: %w", err)

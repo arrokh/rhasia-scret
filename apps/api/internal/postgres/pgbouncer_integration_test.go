@@ -41,7 +41,7 @@ func TestPgBouncerTransactionPoolConcurrentRuntimeRequests(t *testing.T) {
 		Path:     "/rhasia_scret_test",
 		RawQuery: url.Values{"sslmode": {"disable"}}.Encode(),
 	}).String()
-	pool, err := postgres.OpenPool(databaseURL)
+	pool, err := postgres.OpenPool(databaseURL, nil)
 	if err != nil {
 		t.Fatalf("open PgBouncer-backed runtime pool: %T", err)
 	}
