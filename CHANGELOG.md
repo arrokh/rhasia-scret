@@ -33,6 +33,15 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.4.7]
+
+<!-- Draft generated from first-parent history v0.4.6..d292d67d8380be1f2600ae201489ba164f1ce4a1 (first-parent, exclusive of tag); release-base d292d67d8380be1f2600ae201489ba164f1ce4a1. Review and curate before publication. -->
+
+### Changes
+
+- Update the CodeQL initialization and analysis actions to v4.39.7 (#390).
+- Update ten workspace dependencies, including Next.js, Vite and Testcontainers. Check that the removed archive dependencies stay out of the lockfile (#395).
+
 ## [0.4.6]
 
 <!-- Draft generated from first-parent history v0.4.5..aac0d219a29554d047b8565a97762fb170bf965a (first-parent, exclusive of tag); release-base aac0d219a29554d047b8565a97762fb170bf965a. Review and curate before publication. -->
