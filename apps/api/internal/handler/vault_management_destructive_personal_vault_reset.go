@@ -46,6 +46,7 @@ func (handlers *VaultManagementHandlers) postDestructiveReset(ctx *echo.Context)
 		return writePersonalVaultError(ctx, http.StatusBadRequest, "invalid_confirmation")
 	}
 	if handlers.dependencies.Resets == nil {
+		httpapi.RecordFailure(ctx, nil)
 		return writePersonalVaultError(ctx, http.StatusInternalServerError, "destructive_reset_failed")
 	}
 	err = apiService.DestructivelyResetPersonalVault(ctx.Request().Context(), userID, request.Confirmation, handlers.dependencies.Resets)
@@ -67,5 +68,6 @@ func (handlers *VaultManagementHandlers) postDestructiveReset(ctx *echo.Context)
 			Count int64  `json:"count"`
 		}{Error: "owned_shared_vaults_exist", Count: activeOwnedVaults.Count})
 	}
+	httpapi.RecordFailure(ctx, err)
 	return writePersonalVaultError(ctx, http.StatusInternalServerError, "destructive_reset_failed")
 }

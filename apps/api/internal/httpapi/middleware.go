@@ -306,6 +306,21 @@ func headOnlyResponseBody(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
+type failureCategory string
+
+// RecordFailure preserves a bounded reason when a handler writes its own 5xx.
+func RecordFailure(ctx *echo.Context, err error) {
+	ctx.Set("apiFailureCategory", failureCategory(ErrorCategory(err)))
+}
+
+func logMethod(method string) string {
+	switch method {
+	case "GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS", "HEAD", "CONNECT", "TRACE":
+		return method
+	}
+	return "OTHER"
+}
+
 func requestLogging(logger APIEventLogger) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(ctx *echo.Context) error {
@@ -338,13 +353,21 @@ func requestLogging(logger APIEventLogger) echo.MiddlewareFunc {
 				level = "warn"
 			}
 			if logger != nil {
-				logger.Log(level, "api_request", map[string]any{
+				fields := map[string]any{
 					"requestId":  RequestID(ctx),
-					"method":     ctx.Request().Method,
+					"method":     logMethod(ctx.Request().Method),
 					"path":       path,
 					"status":     status,
 					"durationMs": time.Since(startedAt).Milliseconds(),
-				})
+				}
+				if status >= 500 {
+					if err != nil {
+						fields["reason"] = ErrorCategory(err)
+					} else if reason, ok := ctx.Get("apiFailureCategory").(failureCategory); ok {
+						fields["reason"] = string(reason)
+					}
+				}
+				logger.Log(level, "api_request", fields)
 			}
 			return err
 		}

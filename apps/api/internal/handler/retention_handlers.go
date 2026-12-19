@@ -79,7 +79,7 @@ func (handlers *RetentionHandlers) purge(ctx *echo.Context) error {
 	report, err := handlers.purger.Purge(ctx.Request().Context(), handlers.clock())
 	if err != nil {
 		if handlers.logger != nil {
-			handlers.logger.Log("error", "retention_purge_failed", map[string]any{"jobId": jobID})
+			handlers.logger.Log("error", "retention_purge_failed", map[string]any{"jobId": jobID, "requestId": httpapi.RequestID(ctx), "reason": httpapi.ErrorCategory(err)})
 		}
 		return retentionCacheControlJSON(ctx, http.StatusInternalServerError, map[string]any{"error": "retention_purge_failed", "jobId": jobID})
 	}

@@ -51,13 +51,13 @@ func OpenRuntime(environment config.Environment, logger httpapi.APIEventLogger) 
 	}
 	pool, err := postgres.OpenPool(databaseURL)
 	if err != nil {
-		return nil, errors.New("API database pool could not be created")
+		return nil, httpapi.RedactError("API database pool could not be created", err)
 	}
 	startupContext, cancel := context.WithTimeout(context.Background(), postgresStartupTimeout)
 	defer cancel()
 	if err := pool.Ping(startupContext); err != nil {
 		pool.Close()
-		return nil, errors.New("API database is unavailable")
+		return nil, httpapi.RedactError("API database is unavailable", err)
 	}
 	router, err := NewRouter(pool, environment, logger, time.Now)
 	if err != nil {
@@ -137,7 +137,7 @@ func newVercelHandler(lookup config.LookupEnv, logger httpapi.APIEventLogger, op
 				if errors.Is(environmentErr, apiService.ErrAuthenticationConfiguration) {
 					event = "api_authentication_misconfigured"
 				}
-				logger.Log("error", event, map[string]any{"requestId": "startup"})
+				logger.Log("error", event, map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(environmentErr)})
 			})
 			if errors.Is(environmentErr, apiService.ErrAuthenticationConfiguration) {
 				authenticationUnavailableRouter.ServeHTTP(writer, normalized)
@@ -157,14 +157,14 @@ func newVercelHandler(lookup config.LookupEnv, logger httpapi.APIEventLogger, op
 		runtimeMutex.Unlock()
 		if errors.Is(activeRuntimeErr, apiService.ErrAuthenticationConfiguration) {
 			runtimeFailureLogged.Do(func() {
-				logger.Log("error", "api_authentication_misconfigured", map[string]any{"requestId": "startup"})
+				logger.Log("error", "api_authentication_misconfigured", map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(activeRuntimeErr)})
 			})
 			authenticationUnavailableRouter.ServeHTTP(writer, normalized)
 			return
 		}
 		if activeRuntimeErr != nil || activeRuntime == nil {
 			runtimeFailureLogged.Do(func() {
-				logger.Log("error", "api_runtime_unavailable", map[string]any{"requestId": "startup"})
+				logger.Log("error", "api_runtime_unavailable", map[string]any{"requestId": "startup", "reason": httpapi.ErrorCategory(activeRuntimeErr)})
 			})
 			apiUnavailableRouter.ServeHTTP(writer, normalized)
 			return
