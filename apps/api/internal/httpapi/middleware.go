@@ -38,10 +38,11 @@ type APIEventLogger interface {
 }
 
 type JSONEventLogger struct {
-	Info  io.Writer
-	Warn  io.Writer
-	Error io.Writer
-	mu    sync.Mutex
+	Info   io.Writer
+	Warn   io.Writer
+	Error  io.Writer
+	mu     sync.Mutex
+	alerts databaseAlerts
 }
 
 func NewJSONEventLogger() *JSONEventLogger {
@@ -57,15 +58,18 @@ func (logger *JSONEventLogger) Log(level string, event string, fields map[string
 		output = logger.Warn
 	} else if level == "error" {
 		output = logger.Error
+	} else {
+		level = "info"
 	}
 	if output == nil {
 		return
 	}
 
-	values := make(map[string]any, len(fields)+1)
+	values := make(map[string]any, len(fields)+2)
+	values["level"] = level
 	values["event"] = event
 	for key, value := range fields {
-		if key != "event" {
+		if key != "event" && key != "level" {
 			values[key] = value
 		}
 	}
@@ -77,6 +81,17 @@ func (logger *JSONEventLogger) Log(level string, event string, fields map[string
 	logger.mu.Lock()
 	defer logger.mu.Unlock()
 	_, _ = output.Write(append(line, '\n'))
+	// The router also emits api_internal_error for the same failed request.
+	if level != "error" || event == "api_internal_error" {
+		return
+	}
+	reason, _ := fields["reason"].(string)
+	if logger.alerts.record(reason, time.Now()) {
+		_ = json.NewEncoder(output).Encode(map[string]any{
+			"event": "database_error_alert", "level": "error", "reason": reason,
+			"threshold": alertThreshold, "windowSeconds": int(alertWindow / time.Second),
+		})
+	}
 }
 
 func RequestID(ctx *echo.Context) string {

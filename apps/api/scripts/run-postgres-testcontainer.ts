@@ -38,6 +38,7 @@ async function main(): Promise<number> {
   assertLocalDockerContext();
 
   let container: StartedTestContainer | undefined;
+  let poolerID: string | undefined;
   let activeChild: ChildProcess | undefined;
   let terminationSignal: TerminationSignal | undefined;
   let migrationImage: string | undefined;
@@ -78,6 +79,7 @@ async function main(): Promise<number> {
         POSTGRES_PASSWORD,
       })
       .withLoopbackExposedPort(POSTGRES_PORT)
+      .withLoopbackExposedPort(6432)
       .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
       .withStartupTimeout(120_000)
       .start();
@@ -90,11 +92,17 @@ async function main(): Promise<number> {
     sqitchURL.hostname = "127.0.0.1";
     sqitchURL.port = String(POSTGRES_PORT);
     sqitchURL.searchParams.set("sslmode", "disable");
+    poolerID = execFileSync("bash", [resolve(apiRoot, "scripts/start-test-pgbouncer.sh"), containerID], {
+      encoding: "utf8",
+      timeout: 120_000,
+    }).trim();
+    if (!/^[a-f0-9]{64}$/.test(poolerID)) throw new Error("Missing disposable PgBouncer ID");
     const environment = {
       ...process.env,
       DATABASE_URL: connectionString,
       DIRECT_URL: connectionString,
       RHSIA_GO_INTEGRATION_DATABASE_URL: connectionString,
+      RHSIA_PGBOUNCER_TEST_PORT: String(container.getMappedPort(6432)),
       RHSIA_DISPOSABLE_RUN_ID: runId,
       RHSIA_DISPOSABLE_DATA_CLASSIFICATION: "synthetic",
       RHSIA_TESTCONTAINER_ID: containerID,
@@ -161,6 +169,13 @@ async function main(): Promise<number> {
       activeChild.kill("SIGTERM");
     }
     const cleanupErrors: string[] = [];
+    if (poolerID) {
+      try {
+        ensureContainerAbsent(poolerID, "PgBouncer");
+      } catch {
+        cleanupErrors.push("Disposable PgBouncer cleanup failed.");
+      }
+    }
     if (container) {
       try {
         await stopTestContainer(container, containerVolumes);
@@ -594,13 +609,13 @@ function removeDockerResource(kind: "container" | "volume", identifier: string):
   }
 }
 
-function ensureContainerAbsent(identifier: string): void {
+function ensureContainerAbsent(identifier: string, label = "Sqitch migration"): void {
   if (resourceIsAbsent("container", identifier)) return;
   removeDockerResource("container", identifier);
   if (!resourceIsAbsent("container", identifier)) {
-    throw new Error("Run-owned Sqitch migration container remains after cleanup.");
+    throw new Error(`Run-owned ${label} container remains after cleanup.`);
   }
-  console.info("Run-owned Sqitch migration container removed and verified absent.");
+  console.info(`Run-owned ${label} container removed and verified absent.`);
 }
 
 function removeMigrationImage(image: string): void {

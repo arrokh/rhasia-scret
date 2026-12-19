@@ -140,7 +140,7 @@ jobs:
           POSTGRES_USER: rhasia_test
           POSTGRES_PASSWORD: rhasia_test_password
           POSTGRES_DB: rhasia_scret_test
-        ports: ["5432:5432"]
+        ports: ["5432:5432", "127.0.0.1:6432:6432"]
         options: >-
           --health-cmd "pg_isready -U rhasia_test -d rhasia_scret_test"
           --health-interval 10s
@@ -203,7 +203,13 @@ jobs:
       - name: Verify generated API contracts
         run: pnpm run verify:api-contract
       - name: Verify Go API unit, integration, race, and build gates
-        run: pnpm run verify:api-go
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          RHSIA_PGBOUNCER_TEST_PORT: "6432"
+        run: |
+          pooler=$(bash apps/api/scripts/start-test-pgbouncer.sh "$POSTGRES_CONTAINER")
+          trap 'docker rm -fv "$pooler" >/dev/null' EXIT
+          pnpm run verify:api-go
       - name: Run API test-tool lint, typecheck, and unit tests
         run: pnpm --filter @rhasia-scret/api-test-tools run test:full
       - name: Lint
