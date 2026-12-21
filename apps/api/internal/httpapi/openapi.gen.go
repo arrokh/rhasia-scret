@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/labstack/echo/v5"
 	"github.com/oapi-codegen/runtime"
@@ -1647,6 +1648,18 @@ type EffectiveSharedVaultAccountPermissions struct {
 // EmailAddress Trimmed before length and email-format validation.
 type EmailAddress = openapi_types.Email
 
+// EmailVerifiedResetChallengeResponse defines model for EmailVerifiedResetChallengeResponse.
+type EmailVerifiedResetChallengeResponse struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// EmailVerifiedResetConfirmationRequest defines model for EmailVerifiedResetConfirmationRequest.
+type EmailVerifiedResetConfirmationRequest struct {
+	// Confirmation Must equal the exact destructive-reset confirmation token.
+	Confirmation string `json:"confirmation"`
+	Token        string `json:"token"`
+}
+
 // EncryptedAccountPayload Opaque encrypted payload; decoded prefix must identify envelope version 1 or 2.
 type EncryptedAccountPayload = []byte
 
@@ -2741,6 +2754,9 @@ type GetInternalRetentionpurge500JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// PostPersonalvaultDestructiveresetEmailchallengeJSONBody defines parameters for PostPersonalvaultDestructiveresetEmailchallenge.
+type PostPersonalvaultDestructiveresetEmailchallengeJSONBody = map[string]interface{}
+
 // GetSecuresharelinksParams defines parameters for GetSecuresharelinks.
 type GetSecuresharelinksParams struct {
 	Verifier SecureShareLinkQueryVerifier `form:"verifier" json:"verifier"`
@@ -2804,6 +2820,12 @@ type PostPasskeyrecoveryRegistrationVerifyJSONRequestBody = PasskeyRegistrationV
 
 // PostPersonalvaultDestructiveresetJSONRequestBody defines body for PostPersonalvaultDestructivereset for application/json ContentType.
 type PostPersonalvaultDestructiveresetJSONRequestBody = DestructivePersonalVaultResetRequest
+
+// PostPersonalvaultDestructiveresetEmailchallengeJSONRequestBody defines body for PostPersonalvaultDestructiveresetEmailchallenge for application/json ContentType.
+type PostPersonalvaultDestructiveresetEmailchallengeJSONRequestBody = PostPersonalvaultDestructiveresetEmailchallengeJSONBody
+
+// PostPersonalvaultDestructiveresetEmailconfirmationJSONRequestBody defines body for PostPersonalvaultDestructiveresetEmailconfirmation for application/json ContentType.
+type PostPersonalvaultDestructiveresetEmailconfirmationJSONRequestBody = EmailVerifiedResetConfirmationRequest
 
 // PostPersonalvaultInitializeJSONRequestBody defines body for PostPersonalvaultInitialize for application/json ContentType.
 type PostPersonalvaultInitializeJSONRequestBody = PersonalVaultInitializationRequest
@@ -4440,6 +4462,12 @@ type ServerInterface interface {
 	// PostPersonalvaultDestructivereset POST /personal-vault/destructive-reset
 	// (POST /personal-vault/destructive-reset)
 	PostPersonalvaultDestructivereset(ctx *echo.Context) error
+	// PostPersonalvaultDestructiveresetEmailchallenge POST /personal-vault/destructive-reset/email-challenge
+	// (POST /personal-vault/destructive-reset/email-challenge)
+	PostPersonalvaultDestructiveresetEmailchallenge(ctx *echo.Context) error
+	// PostPersonalvaultDestructiveresetEmailconfirmation POST /personal-vault/destructive-reset/email-confirmation
+	// (POST /personal-vault/destructive-reset/email-confirmation)
+	PostPersonalvaultDestructiveresetEmailconfirmation(ctx *echo.Context) error
 	// PostPersonalvaultInitialize POST /personal-vault/initialize
 	// (POST /personal-vault/initialize)
 	PostPersonalvaultInitialize(ctx *echo.Context) error
@@ -4780,6 +4808,24 @@ func (w *ServerInterfaceWrapper) PostPersonalvaultDestructivereset(ctx *echo.Con
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.PostPersonalvaultDestructivereset(ctx)
+	return err
+}
+
+// PostPersonalvaultDestructiveresetEmailchallenge converts echo context to params.
+func (w *ServerInterfaceWrapper) PostPersonalvaultDestructiveresetEmailchallenge(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostPersonalvaultDestructiveresetEmailchallenge(ctx)
+	return err
+}
+
+// PostPersonalvaultDestructiveresetEmailconfirmation converts echo context to params.
+func (w *ServerInterfaceWrapper) PostPersonalvaultDestructiveresetEmailconfirmation(ctx *echo.Context) error {
+	var err error
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostPersonalvaultDestructiveresetEmailconfirmation(ctx)
 	return err
 }
 
@@ -5648,6 +5694,8 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/personal-vault/name/migration", wrapper.PostPersonalvaultNameMigration, options.OperationMiddlewares["postPersonalvaultNameMigration"]...)
 	router.GET(options.BaseURL+"/personal-vault/destructive-reset", wrapper.GetPersonalvaultDestructivereset, options.OperationMiddlewares["getPersonalvaultDestructivereset"]...)
 	router.POST(options.BaseURL+"/personal-vault/destructive-reset", wrapper.PostPersonalvaultDestructivereset, options.OperationMiddlewares["postPersonalvaultDestructivereset"]...)
+	router.POST(options.BaseURL+"/personal-vault/destructive-reset/email-challenge", wrapper.PostPersonalvaultDestructiveresetEmailchallenge, options.OperationMiddlewares["postPersonalvaultDestructiveresetEmailchallenge"]...)
+	router.POST(options.BaseURL+"/personal-vault/destructive-reset/email-confirmation", wrapper.PostPersonalvaultDestructiveresetEmailconfirmation, options.OperationMiddlewares["postPersonalvaultDestructiveresetEmailconfirmation"]...)
 	router.GET(options.BaseURL+"/user-crypto-profile", wrapper.GetUsercryptoprofile, options.OperationMiddlewares["getUsercryptoprofile"]...)
 	router.POST(options.BaseURL+"/user-crypto-profile/rewrap", wrapper.PostUsercryptoprofileRewrap, options.OperationMiddlewares["postUsercryptoprofileRewrap"]...)
 	router.POST(options.BaseURL+"/user-crypto-profile/migration", wrapper.PostUsercryptoprofileMigration, options.OperationMiddlewares["postUsercryptoprofileMigration"]...)
@@ -9196,6 +9244,386 @@ func (response PostPersonalvaultDestructivereset503JSONResponse) VisitPostPerson
 	}
 	if response.Headers.RetryAfter != nil {
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallengeRequestObject struct {
+	Body *PostPersonalvaultDestructiveresetEmailchallengeJSONRequestBody
+}
+
+type PostPersonalvaultDestructiveresetEmailchallengeResponseObject interface {
+	VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge202ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge202JSONResponse struct {
+	Body    EmailVerifiedResetChallengeResponse
+	Headers PostPersonalvaultDestructiveresetEmailchallenge202ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge202JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge400JSONResponse struct{ InvalidRequestJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge400JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge401JSONResponse struct{ UnauthenticatedJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge401JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge403JSONResponse struct {
+	InactiveUserOrForbiddenJSONResponse
+}
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge403JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge409ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge409JSONResponse struct {
+	Body    DestructiveResetConflictResponse
+	Headers PostPersonalvaultDestructiveresetEmailchallenge409ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge409JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge429JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge500JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge503ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailchallenge503JSONResponse struct {
+	Body    ApiError
+	Headers PostPersonalvaultDestructiveresetEmailchallenge503ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailchallenge503JSONResponse) VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmationRequestObject struct {
+	Body *PostPersonalvaultDestructiveresetEmailconfirmationJSONRequestBody
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmationResponseObject interface {
+	VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation204ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation204Response struct {
+	Headers PostPersonalvaultDestructiveresetEmailconfirmation204ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation204Response) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation400ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation400JSONResponse struct {
+	Body    ApiError
+	Headers PostPersonalvaultDestructiveresetEmailconfirmation400ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation400JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation403ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation403JSONResponse struct {
+	Body    ApiError
+	Headers PostPersonalvaultDestructiveresetEmailconfirmation403ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation403JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation409ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation409JSONResponse struct {
+	Body    DestructiveResetConflictResponse
+	Headers PostPersonalvaultDestructiveresetEmailconfirmation409ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation409JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation429JSONResponse struct{ RateLimitedJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation429JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation500JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	if response.Headers.XRequestId != nil {
+		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
+	}
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation503ResponseHeaders struct {
+	CacheControl *string
+	XRequestId   *string
+}
+
+type PostPersonalvaultDestructiveresetEmailconfirmation503JSONResponse struct {
+	Body    ApiError
+	Headers PostPersonalvaultDestructiveresetEmailconfirmation503ResponseHeaders
+}
+
+func (response PostPersonalvaultDestructiveresetEmailconfirmation503JSONResponse) VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
 	}
 	if response.Headers.XRequestId != nil {
 		w.Header().Set("X-Request-Id", fmt.Sprint(*response.Headers.XRequestId))
@@ -18814,6 +19242,12 @@ type StrictServerInterface interface {
 	// PostPersonalvaultDestructivereset POST /personal-vault/destructive-reset
 	// (POST /personal-vault/destructive-reset)
 	PostPersonalvaultDestructivereset(ctx context.Context, request PostPersonalvaultDestructiveresetRequestObject) (PostPersonalvaultDestructiveresetResponseObject, error)
+	// PostPersonalvaultDestructiveresetEmailchallenge POST /personal-vault/destructive-reset/email-challenge
+	// (POST /personal-vault/destructive-reset/email-challenge)
+	PostPersonalvaultDestructiveresetEmailchallenge(ctx context.Context, request PostPersonalvaultDestructiveresetEmailchallengeRequestObject) (PostPersonalvaultDestructiveresetEmailchallengeResponseObject, error)
+	// PostPersonalvaultDestructiveresetEmailconfirmation POST /personal-vault/destructive-reset/email-confirmation
+	// (POST /personal-vault/destructive-reset/email-confirmation)
+	PostPersonalvaultDestructiveresetEmailconfirmation(ctx context.Context, request PostPersonalvaultDestructiveresetEmailconfirmationRequestObject) (PostPersonalvaultDestructiveresetEmailconfirmationResponseObject, error)
 	// PostPersonalvaultInitialize POST /personal-vault/initialize
 	// (POST /personal-vault/initialize)
 	PostPersonalvaultInitialize(ctx context.Context, request PostPersonalvaultInitializeRequestObject) (PostPersonalvaultInitializeResponseObject, error)
@@ -19659,6 +20093,98 @@ func (sh *strictHandler) PostPersonalvaultDestructivereset(ctx *echo.Context) er
 		return err
 	} else if validResponse, ok := response.(PostPersonalvaultDestructiveresetResponseObject); ok {
 		return validResponse.VisitPostPersonalvaultDestructiveresetResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostPersonalvaultDestructiveresetEmailchallenge operation middleware
+func (sh *strictHandler) PostPersonalvaultDestructiveresetEmailchallenge(ctx *echo.Context) error {
+	var request PostPersonalvaultDestructiveresetEmailchallengeRequestObject
+
+	var body PostPersonalvaultDestructiveresetEmailchallengeJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostPersonalvaultDestructiveresetEmailchallenge(ctx.Request().Context(), request.(PostPersonalvaultDestructiveresetEmailchallengeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostPersonalvaultDestructiveresetEmailchallenge")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostPersonalvaultDestructiveresetEmailchallengeResponseObject); ok {
+		return validResponse.VisitPostPersonalvaultDestructiveresetEmailchallengeResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostPersonalvaultDestructiveresetEmailconfirmation operation middleware
+func (sh *strictHandler) PostPersonalvaultDestructiveresetEmailconfirmation(ctx *echo.Context) error {
+	var request PostPersonalvaultDestructiveresetEmailconfirmationRequestObject
+
+	var body PostPersonalvaultDestructiveresetEmailconfirmationJSONRequestBody
+	var err error
+	if _, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = echo.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostPersonalvaultDestructiveresetEmailconfirmation(ctx.Request().Context(), request.(PostPersonalvaultDestructiveresetEmailconfirmationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostPersonalvaultDestructiveresetEmailconfirmation")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostPersonalvaultDestructiveresetEmailconfirmationResponseObject); ok {
+		return validResponse.VisitPostPersonalvaultDestructiveresetEmailconfirmationResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}

@@ -1045,6 +1045,32 @@
       "confirmDescription": "Seluruh akun, kunci, dan data terenkripsi Brankas Pribadi akan dihancurkan. Tindakan ini tidak dapat dibatalkan.",
       "confirm": "Hapus dan atur ulang"
     },
+    "emailVerifiedReset": {
+      "requestTitle": "Tidak dapat menggunakan passkey pemulihan?",
+      "requestDescription": "Jika lupa Passphrase Brankas dan tidak dapat memakai passkey pemulihan, minta tautan satu kali untuk memulai ulang Brankas Pribadi.",
+      "warningTitle": "Ini penghapusan permanen, bukan pemulihan",
+      "warning": "Jika dikonfirmasi, Brankas Pribadi lama akan dihapus permanen. Datanya tidak dapat dipulihkan.",
+      "requestDoesNotReset": "Permintaan email tidak mengatur ulang apa pun. Tautan dikirim ke email terverifikasi dan kedaluwarsa dalam 15 menit.",
+      "acknowledgementRequired": "Konfirmasikan bahwa Anda memahami penghapusan permanen ini.",
+      "acknowledgement": "Saya memahami data lama tidak dapat dipulihkan dan akun harus ditambahkan ulang.",
+      "sending": "Mengirim tautan…",
+      "sendLink": "Kirim tautan mulai ulang ke email terverifikasi saya",
+      "sent": "Jika pengiriman berhasil, periksa email terverifikasi. Membuka tautan tidak akan menghapus apa pun.",
+      "requestRateLimited": "Tunggu sebelum meminta tautan lain.",
+      "requestBlocked": "Reset tidak dapat dilakukan selama Anda memiliki Brankas Bersama aktif.",
+      "requestUnavailable": "Email tidak dapat dikirim atau layanan tidak tersedia. Data Brankas tidak berubah. Coba lagi nanti.",
+      "confirmPageTitle": "Konfirmasi mulai ulang Brankas Pribadi",
+      "confirmPageDescription": "Tinjau peringatan penghapusan. Konfirmasikan hanya jika Anda ingin membuang Brankas lama.",
+      "confirmPageLabel": "Konfirmasi reset Brankas Pribadi melalui email",
+      "backToSignIn": "Kembali ke halaman masuk",
+      "readingLink": "Memeriksa tautan reset satu kali…",
+      "invalidLink": "Tautan ini tidak valid, kedaluwarsa, atau sudah digunakan. Minta tautan baru dari halaman pemulihan.",
+      "confirmationWarning": "Tautan ini membuktikan kendali atas email terverifikasi Anda. Tautan tidak memulihkan atau membuka data Brankas lama.",
+      "irreversibleWarning": "Melanjutkan akan menghapus permanen data dan kunci Brankas Pribadi lama, serta pendaftaran dan paket pemulihan di server. Keanggotaan aktif Anda sebagai Viewer di Brankas Bersama juga akan diakhiri dan amplop kunci yang disimpan server akan dihapus. Passkey tidak dihapus dari autentikator Anda. Anda harus menambahkan ulang akun autentikasi dua faktor. Salinan di perangkat lain tidak dapat dihapus.",
+      "confirmationRateLimited": "Terlalu banyak percobaan. Tunggu sebelum mencoba tautan ini lagi.",
+      "confirmationBlocked": "Brankas Bersama aktif yang Anda miliki kini menghalangi reset. Brankas lama tidak berubah.",
+      "confirmationUnavailable": "Reset gagal; tidak ada reset parsial yang disimpan. Periksa koneksi dan minta tautan baru jika perlu."
+    },
     "pages": {
       "backVaults": "Kembali ke brankas",
       "backAccounts": "Kembali ke akun autentikator",
@@ -1747,7 +1773,7 @@
     },
     "recovery": {
       "title": "Reset destruktif",
-      "description": "Fixture ini tidak memuat data, ciphertext, atau kunci pengguna.",
+      "description": "Fixture ini tidak memuat data, ciphertext, atau kunci pengguna. Pengiriman email reset disimulasikan.",
       "label": "Pratinjau reset destruktif"
     },
     "remembered": {

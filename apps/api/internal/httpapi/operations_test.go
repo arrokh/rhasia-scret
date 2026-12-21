@@ -25,8 +25,8 @@ func TestNewServerRequiresExactOpenAPIOperationCoverage(t *testing.T) {
 	t.Parallel()
 
 	operationIDs := ExpectedOperationIDs()
-	if len(operationIDs) != 70 {
-		t.Fatalf("OpenAPI contract has %d operation handlers; want 70", len(operationIDs))
+	if len(operationIDs) != 72 {
+		t.Fatalf("OpenAPI contract has %d operation handlers; want 72", len(operationIDs))
 	}
 
 	missing := testOperationHandlers()
@@ -52,8 +52,8 @@ func TestGeneratedOperationRoutesDispatchEveryOpenAPIOperation(t *testing.T) {
 	t.Parallel()
 
 	routes := ExpectedOperationRoutes()
-	if len(routes) != 70 {
-		t.Fatalf("generated route count = %d; want 70", len(routes))
+	if len(routes) != 72 {
+		t.Fatalf("generated route count = %d; want 72", len(routes))
 	}
 	server, err := NewServer(testOperationHandlers())
 	if err != nil {

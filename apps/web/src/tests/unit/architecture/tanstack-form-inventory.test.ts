@@ -37,6 +37,11 @@ describe("TanStack Form inventory", () => {
       { path: "src/modules/vault-archive/presentation/vault-archive-exporter.tsx", count: 1 },
       { path: "src/modules/vault-archive/presentation/vault-archive-importer.tsx", count: 2 },
       { path: "src/modules/vault-management/presentation/destructive-personal-vault-reset-form.tsx", count: 1 },
+      {
+        path: "src/modules/vault-management/presentation/email-verified-personal-vault-reset-confirmation.tsx",
+        count: 1,
+      },
+      { path: "src/modules/vault-management/presentation/email-verified-personal-vault-reset-request.tsx", count: 1 },
       { path: "src/modules/vault-management/presentation/personal-vault-setup-form.tsx", count: 1 },
       { path: "src/modules/vault-management/presentation/shared-vault-creator.tsx", count: 1 },
       { path: "src/modules/vault-management/presentation/shared-vault-manager.tsx", count: 1 },

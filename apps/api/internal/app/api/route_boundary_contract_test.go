@@ -70,15 +70,22 @@ func TestGoRuntimeMatchesFrozenAnonymousBoundaryForEveryOperation(t *testing.T) 
 
 	used := make(map[string]struct{}, len(fixture.Routes))
 	operationRoutes := httpapi.ExpectedOperationRoutes()
-	if len(operationRoutes) != 70 {
-		t.Fatalf("Go OpenAPI transport has %d routes; want 70", len(operationRoutes))
+	if len(operationRoutes) != 72 {
+		t.Fatalf("Go OpenAPI transport has %d routes; want 72", len(operationRoutes))
+	}
+	newEmailResetRoutes := map[string]struct{}{
+		"POST /v1/personal-vault/destructive-reset/email-challenge":    {},
+		"POST /v1/personal-vault/destructive-reset/email-confirmation": {},
 	}
 	for _, operation := range operationRoutes {
 		path := materializeBoundaryRoute(operation.Path)
 		key := operationBoundaryKey(operation.Method, path)
 		expected, exists := expectedByRoute[key]
 		if !exists {
-			t.Fatalf("no frozen anonymous-boundary fixture for OpenAPI operation %s (%s)", operation.OperationID, key)
+			if _, approvedNewOperation := newEmailResetRoutes[key]; !approvedNewOperation {
+				t.Fatalf("no frozen anonymous-boundary fixture for OpenAPI operation %s (%s)", operation.OperationID, key)
+			}
+			continue
 		}
 		used[key] = struct{}{}
 

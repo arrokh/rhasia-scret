@@ -27,6 +27,7 @@ describe("offline PWA architecture boundaries", () => {
       "src/modules/identity/infrastructure/browser-session-client.ts",
       "src/modules/identity/infrastructure/browser-user-encryption-identity-rotation-client.ts",
       "src/modules/vault-archive/infrastructure/browser-vault-import-client.ts",
+      "src/modules/vault-management/infrastructure/browser-email-verified-personal-vault-reset-client.ts",
       "src/modules/vault-management/infrastructure/browser-vault-key-rotation-client.ts",
       "src/modules/vault-management/infrastructure/browser-vault-management-client.ts",
       "src/modules/vault-membership/infrastructure/browser-vault-participant-client.ts",

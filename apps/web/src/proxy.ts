@@ -95,6 +95,10 @@ export function isProtectedPagePath(pathname: string): boolean {
   return PROTECTED_PAGE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+function isEmailVerifiedResetConfirmationRequest(request: NextRequest): boolean {
+  return request.nextUrl.pathname === "/vaults/recovery/confirm" && request.nextUrl.searchParams.size === 0;
+}
+
 export function createAuthProxy(verifySession: VerifySession = createIdentityProxyVerifier()) {
   return async function authProxy(request: NextRequest) {
     const nonce = btoa(crypto.randomUUID());
@@ -127,7 +131,11 @@ export function createAuthProxy(verifySession: VerifySession = createIdentityPro
       redirect.headers.set("server-timing", serverTiming);
       return applySecurityHeaders(redirect, request, nonce);
     }
-    if (!hasSession && isProtectedPagePath(request.nextUrl.pathname)) {
+    if (
+      !hasSession &&
+      isProtectedPagePath(request.nextUrl.pathname) &&
+      !isEmailVerifiedResetConfirmationRequest(request)
+    ) {
       const redirect = redirectToSignIn(request, response, configurationError ? "configuration_error" : "required");
       redirect.headers.set("server-timing", serverTiming);
       return applySecurityHeaders(redirect, request, nonce);

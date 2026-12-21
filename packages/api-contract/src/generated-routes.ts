@@ -27,6 +27,8 @@ export const API_ROUTE_MANIFEST = [
   ["POST", "/personal-vault/name/migration"],
   ["GET", "/personal-vault/destructive-reset"],
   ["POST", "/personal-vault/destructive-reset"],
+  ["POST", "/personal-vault/destructive-reset/email-challenge"],
+  ["POST", "/personal-vault/destructive-reset/email-confirmation"],
   ["GET", "/user-crypto-profile"],
   ["POST", "/user-crypto-profile/rewrap"],
   ["POST", "/user-crypto-profile/migration"],

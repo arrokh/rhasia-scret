@@ -96,6 +96,14 @@
     "route": "/personal-vault/destructive-reset"
   },
   {
+    "method": "POST",
+    "route": "/personal-vault/destructive-reset/email-challenge"
+  },
+  {
+    "method": "POST",
+    "route": "/personal-vault/destructive-reset/email-confirmation"
+  },
+  {
     "method": "GET",
     "route": "/user-crypto-profile"
   },

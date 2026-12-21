@@ -2,7 +2,7 @@
 "info":
   "title": "Rhasia Scret API"
   "version": "v1"
-  "description": "Complete canonical wire contract for all 70 API operations. See
+  "description": "Complete canonical wire contract for all 72 API operations. See
     operation-specific schemas and transport constraints for auth,
     encrypted-content boundaries, response statuses, and caching behavior."
 "servers":
@@ -57,6 +57,10 @@
     "path": "/personal-vault/destructive-reset"
   - "method": "POST"
     "path": "/personal-vault/destructive-reset"
+  - "method": "POST"
+    "path": "/personal-vault/destructive-reset/email-challenge"
+  - "method": "POST"
+    "path": "/personal-vault/destructive-reset/email-confirmation"
   - "method": "GET"
     "path": "/user-crypto-profile"
   - "method": "POST"
@@ -1613,6 +1617,126 @@
       "x-rhasia-authorization-header": "rejected"
       "x-rhasia-cookie-proxy-requirement": "required; cookie session must arrive through the trusted Web proxy"
       "x-rhasia-rate-limit-class": "destructive_mutation"
+      "x-rhasia-json-strict": true
+      "x-rhasia-body-limit-bytes": 262144
+  "/personal-vault/destructive-reset/email-challenge":
+    "post":
+      "operationId": "postPersonalvaultDestructiveresetEmailchallenge"
+      "summary": "POST /personal-vault/destructive-reset/email-challenge"
+      "tags":
+        - "personal-vault"
+      "description": "Sends a short-lived, one-time destructive-reset link only to
+        the caller's currently verified passwordless email. The endpoint does not
+        reveal the address and never creates a sign-in session."
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties": {}
+              "additionalProperties": false
+      "responses":
+        "202":
+          "description": "The one-time reset confirmation email was accepted for delivery."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/EmailVerifiedResetChallengeResponse" }
+        "400": { "$ref": "#/components/responses/InvalidRequest" }
+        "401": { "$ref": "#/components/responses/Unauthenticated" }
+        "403": { "$ref": "#/components/responses/InactiveUserOrForbidden" }
+        "409":
+          "description": "An active owned Shared Vault prevents this reset."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/DestructiveResetConflictResponse" }
+          "x-rhasia-error-codes": ["owned_shared_vaults_exist"]
+        "429": { "$ref": "#/components/responses/RateLimited" }
+        "500": { "$ref": "#/components/responses/InternalError" }
+        "503":
+          "description": "Verified email, challenge storage, or email delivery is unavailable."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/ApiError" }
+          "x-rhasia-error-codes":
+            ["email_reset_unavailable", "rate_limit_unavailable", "api_misconfigured", "authentication_misconfigured"]
+      "x-rhasia-auth-assurance": "fresh-provider-user"
+      "x-rhasia-authorization-header": "rejected"
+      "x-rhasia-cookie-proxy-requirement": "required; authenticated cookie session must arrive through the trusted Web proxy"
+      "x-rhasia-rate-limit-class": "destructive_mutation"
+      "x-rhasia-json-strict": true
+      "x-rhasia-body-limit-bytes": 1024
+  "/personal-vault/destructive-reset/email-confirmation":
+    "post":
+      "operationId": "postPersonalvaultDestructiveresetEmailconfirmation"
+      "summary": "POST /personal-vault/destructive-reset/email-confirmation"
+      "tags":
+        - "personal-vault"
+      "description": "Requires the one-time email challenge, the exact destructive
+        confirmation phrase, and a same-origin browser POST. No sign-in session is
+        created or required. A link visit alone never changes Vault state."
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/EmailVerifiedResetConfirmationRequest"
+      "responses":
+        "204":
+          "description": "The challenge was consumed and the Personal Vault was reset atomically."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+        "400":
+          "description": "The challenge, token, or destructive confirmation is invalid."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/ApiError" }
+          "x-rhasia-error-codes": ["reset_confirmation_invalid"]
+        "403":
+          "description": "The request origin is not the configured Web origin."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/ApiError" }
+          "x-rhasia-error-codes": ["forbidden"]
+        "409":
+          "description": "An active owned Shared Vault prevents this reset."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/DestructiveResetConflictResponse" }
+          "x-rhasia-error-codes": ["owned_shared_vaults_exist"]
+        "429": { "$ref": "#/components/responses/RateLimited" }
+        "500": { "$ref": "#/components/responses/InternalError" }
+        "503":
+          "description": "Reset processing is unavailable; no partial reset is committed."
+          "headers":
+            "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            "X-Request-Id": { "$ref": "#/components/headers/RequestId" }
+          "content":
+            "application/json":
+              "schema": { "$ref": "#/components/schemas/ApiError" }
+          "x-rhasia-error-codes": ["email_reset_unavailable", "api_misconfigured", "authentication_misconfigured"]
+      "x-rhasia-auth": "one-time purpose-bound email challenge only; no sign-in session is created or required"
+      "x-rhasia-authorization-header": "rejected"
+      "x-rhasia-cookie-proxy-requirement": "same-origin browser request required; a sign-in session is not required"
       "x-rhasia-json-strict": true
       "x-rhasia-body-limit-bytes": 262144
   "/user-crypto-profile":
@@ -6021,6 +6145,31 @@
         "confirmation":
           "type": "string"
           "minLength": 1
+          "description": "Must equal the exact destructive-reset confirmation token."
+      "additionalProperties": false
+      "x-rhasia-domain-confirmation": "HAPUS DATA BRANKAS"
+    "EmailVerifiedResetChallengeResponse":
+      "type": "object"
+      "required":
+        - "expiresAt"
+      "properties":
+        "expiresAt":
+          "type": "string"
+          "format": "date-time"
+      "additionalProperties": false
+    "EmailVerifiedResetConfirmationRequest":
+      "type": "object"
+      "required":
+        - "token"
+        - "confirmation"
+      "properties":
+        "token":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        "confirmation":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 64
           "description": "Must equal the exact destructive-reset confirmation token."
       "additionalProperties": false
       "x-rhasia-domain-confirmation": "HAPUS DATA BRANKAS"

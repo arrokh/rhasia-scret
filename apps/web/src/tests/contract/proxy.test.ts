@@ -31,6 +31,19 @@ describe("authentication proxy contract", () => {
     expect(isProtectedPagePath(pathname)).toBe(false);
   });
 
+  it("allows only the query-free email reset confirmation page without a session", async () => {
+    const verifySession = vi.fn().mockResolvedValue(false);
+    const confirmation = await createAuthProxy(verifySession)(request("/vaults/recovery/confirm"));
+    const unexpectedQuery = await createAuthProxy(verifySession)(request("/vaults/recovery/confirm?next=/vaults"));
+
+    expect(confirmation.status).toBe(200);
+    expect(confirmation.headers.get("x-middleware-next")).toBe("1");
+    expect(confirmation.headers.get("cache-control")).toBe("no-store, private");
+    expect(unexpectedQuery.status).toBe(307);
+    expect(unexpectedQuery.headers.get("location")).toBe("https://vault.example.test/sign-in?auth=required");
+    expect(verifySession).toHaveBeenCalledTimes(2);
+  });
+
   it("allows an authenticated request to a protected page", async () => {
     const verifySession = vi.fn().mockResolvedValue(true);
     const response = await createAuthProxy(verifySession)(request("/vaults"));

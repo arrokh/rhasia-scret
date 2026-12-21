@@ -13,8 +13,8 @@ const routeManifests = {
 
 const budgets = {
   rawBytes: 750_000,
-  // Allow measured session-scoped cache isolation and bounded logout cleanup; review further growth separately.
-  gzipBytes: 227_000,
+  // Allow the measured 346-byte gzip increase from email-reset recovery; review further growth separately.
+  gzipBytes: 227_500,
 } as const;
 
 function argument(name: string, fallback?: string): string {

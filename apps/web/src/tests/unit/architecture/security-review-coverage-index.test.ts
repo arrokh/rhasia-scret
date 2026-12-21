@@ -225,7 +225,7 @@ describe("security review coverage index", () => {
     expect(routeMap.canonicalOperationCount).toBe(canonicalOperations.length);
     expect(routeMap.inScopeOperationCount).toBe(expectedInScope.length);
     expect(routeMap.excludedOperations).toHaveLength(8);
-    expect(routeMap.operations).toHaveLength(62);
+    expect(routeMap.operations).toHaveLength(64);
     expect(explicitlyExcluded.size).toBe(excludedOperations.length);
     expect(mapped.size).toBe(mappedOperations.length);
     expect([...mapped].sort()).toEqual(expectedInScope.sort());

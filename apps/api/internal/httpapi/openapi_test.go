@@ -63,7 +63,7 @@ func TestGeneratedServerInterfaceCoversTheSeventyOperationContract(t *testing.T)
 	t.Parallel()
 
 	serverInterface := reflect.TypeOf((*ServerInterface)(nil)).Elem()
-	if got, want := serverInterface.NumMethod(), 70; got != want {
+	if got, want := serverInterface.NumMethod(), 72; got != want {
 		t.Fatalf("generated ServerInterface has %d operations; want %d", got, want)
 	}
 }
@@ -124,8 +124,8 @@ func TestGeneratedEchoRoutesMatchTheFrozenRouteManifest(t *testing.T) {
 	if err := json.Unmarshal(fixtureBytes, &manifest); err != nil {
 		t.Fatalf("decode frozen route manifest: %v", err)
 	}
-	if len(manifest) != 70 {
-		t.Fatalf("frozen route manifest has %d operations; want 70", len(manifest))
+	if len(manifest) != 72 {
+		t.Fatalf("frozen route manifest has %d operations; want 72", len(manifest))
 	}
 
 	router := &routeRecorder{}

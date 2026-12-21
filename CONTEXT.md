@@ -48,7 +48,7 @@ The owner-initiated replacement of an active Shared Vault's Vault Encryption Key
 _Avoid_: Server-side re-encryption, scheduled rotation, partial rotation
 
 **Vault Unlock Secret**:
-An app-specific passphrase known only to the user, from which a client derives the Vault Unlock Key. The client recommends a randomly generated multi-word passphrase and requires at least twelve trimmed Unicode characters for every newly created or changed user-authored passphrase. Existing passphrases remain usable to unlock Vaults. It is separate from the authentication credential and recoverable only through previously enrolled Passkey-Assisted Recovery. The Indonesian product label is **Passphrase Brankas** and the English product label is **Vault Passphrase**.
+An app-specific passphrase known only to the user, from which a client derives the Vault Unlock Key. The client recommends a randomly generated multi-word passphrase and requires at least twelve trimmed Unicode characters for every newly created or changed user-authored passphrase. Existing passphrases remain usable to unlock Vaults. It is separate from the authentication credential and recoverable only through previously enrolled Passkey-Assisted Recovery. Email-Verified Destructive Personal Vault Reset may authorize deleting unusable encrypted data, but it never recovers this secret or the old Vault contents. The Indonesian product label is **Passphrase Brankas** and the English product label is **Vault Passphrase**.
 _Avoid_: Rahasia Pembuka Brankas, PIN, Vault password, master key
 
 **Vault Unlock Key**:
@@ -70,6 +70,10 @@ _Avoid_: Second factor, passwordless account login, server-side vault unlock
 **Destructive Personal Vault Reset**:
 An authenticated, explicitly confirmed destruction path for a user who lost their Vault Unlock Secret without enrolling Passkey-Assisted Recovery. It deletes unusable Personal Vault ciphertext and cryptographic material, leaves Viewer memberships, and returns the Personal Vault to Uninitialized; it never recovers encrypted data and is blocked while the user owns an active Shared Vault.
 _Avoid_: Recovery, key reset, data restoration
+
+**Email-Verified Destructive Personal Vault Reset**:
+A one-time, short-lived challenge sent only to the Application User's currently verified email that authorizes a separately confirmed deletion of unusable Personal Vault ciphertext and cryptographic material. It is not passphrase recovery or passkey reset, cannot create a sign-in session, requires the exact `HAPUS DATA BRANKAS` confirmation, and remains blocked while the user owns an active Shared Vault. Email verification never decrypts or restores old Vault data.
+_Avoid_: Email passphrase recovery, passkey reset by email, email-based decryption, account recovery
 
 **Remembered Browser**:
 A browser profile that holds a versioned, origin/RP-bound local WebAuthn PRF package enabling its authenticated user to recover the User Root Key after Local Verification without re-entering the Vault Unlock Secret. It is enrolled explicitly from an online Unlocked Vault Session, remains separate from server-mediated Passkey-Assisted Unlock, and falls back to the Vault Unlock Secret when PRF is unavailable or fails.

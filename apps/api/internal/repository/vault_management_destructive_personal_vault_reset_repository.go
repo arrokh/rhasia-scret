@@ -73,35 +73,6 @@ func (repository *DestructivePersonalVaultResetRepository) Reset(ctx context.Con
 	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, userID); err != nil {
 		return fmt.Errorf("lock user for Destructive Personal Vault reset: %w", err)
 	}
-	passkeyRecoveryEnrolled, err := HasPasskeyRecoveryCredential(ctx, transaction, userID)
-	if err != nil {
-		return err
-	}
-	if passkeyRecoveryEnrolled {
-		return apiService.PasskeyRecoveryAlreadyEnrolledError{}
-	}
-	var activeOwnedSharedVaults int64
-	if err := transaction.QueryRow(ctx, `
-		SELECT count(*) FROM vaults
-		WHERE owner_id = $1 AND type = 'SHARED' AND lifecycle = 'ACTIVE' AND deleted_at IS NULL`, userID).
-		Scan(&activeOwnedSharedVaults); err != nil {
-		return fmt.Errorf("count active owned Shared Vaults: %w", err)
-	}
-	if activeOwnedSharedVaults > 0 {
-		return apiService.ActiveOwnedSharedVaultsPreventResetError{Count: activeOwnedSharedVaults}
-	}
-	if err := LockActiveSharedVaultsForViewer(ctx, transaction, userID); err != nil {
-		return err
-	}
-	var personalVaultID string
-	if err := transaction.QueryRow(ctx, `
-		SELECT id FROM vaults
-		WHERE owner_id = $1 AND type = 'PERSONAL'
-		ORDER BY created_at ASC
-		LIMIT 1
-		FOR UPDATE`, userID).Scan(&personalVaultID); err != nil {
-		return fmt.Errorf("load Personal Vault for destructive reset: %w", err)
-	}
 	var email string
 	if err := transaction.QueryRow(ctx, `SELECT email FROM application_users WHERE id = $1`, userID).Scan(&email); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -109,29 +80,8 @@ func (repository *DestructivePersonalVaultResetRepository) Reset(ctx context.Con
 		}
 		return fmt.Errorf("load Personal Vault owner for destructive reset: %w", err)
 	}
-	if _, err := transaction.Exec(ctx, `DELETE FROM authenticator_accounts WHERE vault_id = $1`, personalVaultID); err != nil {
-		return fmt.Errorf("delete unusable Personal Vault accounts: %w", err)
-	}
-	if err := DeleteUserCryptoProfileAndPasskeyChallenges(ctx, transaction, userID); err != nil {
+	if err := resetPersonalVaultInTransaction(ctx, transaction, userID, email, repository.now(), false); err != nil {
 		return err
-	}
-	if err := DeletePendingInvitationsForRecipient(ctx, transaction, userID, email); err != nil {
-		return err
-	}
-	now := repository.now()
-	if err := MarkActiveSharedViewerMembershipsLeft(ctx, transaction, userID, now); err != nil {
-		return err
-	}
-	command, err := transaction.Exec(ctx, `
-		UPDATE vaults
-		SET lifecycle = 'UNINITIALIZED', encrypted_name = NULL, encryption_version = 1,
-		    deleted_at = NULL, purge_after = NULL, updated_at = $2
-		WHERE id = $1`, personalVaultID, now)
-	if err != nil {
-		return fmt.Errorf("reset Personal Vault lifecycle: %w", err)
-	}
-	if command.RowsAffected() != 1 {
-		return errors.New("Personal Vault disappeared during destructive reset")
 	}
 	if err := transaction.Commit(ctx); err != nil {
 		return fmt.Errorf("commit Destructive Personal Vault reset: %w", err)

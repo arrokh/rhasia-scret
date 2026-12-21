@@ -158,14 +158,14 @@ const openApiOperations = Object.entries(openApi.paths).flatMap(([path, pathItem
 
 describe("API contract", () => {
   it("keeps the OpenAPI operation inventory, generated TypeScript manifest, and frozen golden inventory aligned", () => {
-    expect(API_ROUTE_MANIFEST).toHaveLength(70);
-    expect(new Set(manifestOperations(API_ROUTE_MANIFEST)).size).toBe(70);
+    expect(API_ROUTE_MANIFEST).toHaveLength(72);
+    expect(new Set(manifestOperations(API_ROUTE_MANIFEST)).size).toBe(72);
     expect(manifestOperations(API_ROUTE_MANIFEST)).toEqual(goldenOperations);
     expect(openApi["x-rhasia-operation-order"].map(({ method, path }) => `${method} ${path}`)).toEqual(
       goldenOperations,
     );
     expect(new Set(openApiOperations)).toEqual(new Set(goldenOperations));
-    expect(openApiOperations).toHaveLength(70);
+    expect(openApiOperations).toHaveLength(72);
   });
 
   it("declares the explicit HEAD route inventory consumed by the Go generator", () => {
@@ -503,7 +503,7 @@ describe("API contract", () => {
         .filter(([method]) => methodNames.has(method))
         .map(([method, raw]) => ({ path, method, raw })),
     );
-    expect(operations).toHaveLength(70);
+    expect(operations).toHaveLength(72);
 
     for (const { path, method, raw } of operations) {
       const operation = z

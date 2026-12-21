@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/labstack/echo/v5"
 
 	"github.com/nooroctavian/rhasia-scret/apps/api/internal/httpapi"
+	"github.com/nooroctavian/rhasia-scret/apps/api/internal/localization"
 	apiService "github.com/nooroctavian/rhasia-scret/apps/api/internal/service"
 )
 
@@ -16,12 +18,19 @@ type PersonalVaultInitializer interface {
 	Initialize(context.Context, string, apiService.PersonalVaultInitialization) error
 }
 
+type EmailVerifiedPersonalVaultResetService interface {
+	Request(context.Context, string, localization.Locale) (time.Time, error)
+	Confirm(context.Context, string, string, string) error
+}
+
 type VaultManagementDependencies struct {
-	Authorizer     httpapi.ApplicationRequestAuthorizer
-	Initializer    PersonalVaultInitializer
-	PersonalVaults apiService.PersonalVaultRepository
-	SharedVaults   apiService.SharedVaultRepository
-	Resets         apiService.DestructivePersonalVaultResetRepository
+	Authorizer         httpapi.ApplicationRequestAuthorizer
+	Initializer        PersonalVaultInitializer
+	PersonalVaults     apiService.PersonalVaultRepository
+	SharedVaults       apiService.SharedVaultRepository
+	Resets             apiService.DestructivePersonalVaultResetRepository
+	EmailVerifiedReset EmailVerifiedPersonalVaultResetService
+	WebOrigin          string
 }
 
 type VaultManagementHandlers struct {
@@ -34,14 +43,16 @@ func NewVaultManagementHandlers(dependencies VaultManagementDependencies) *Vault
 
 func (handlers *VaultManagementHandlers) OperationHandlers() map[string]httpapi.OperationHandler {
 	return map[string]httpapi.OperationHandler{
-		"getPersonalvault":                     handlers.getPersonalVault,
-		"postSharedvaults":                     handlers.createSharedVault,
-		"patchSharedvaultsVaultId":             handlers.renameSharedVault,
-		"postSharedvaultsVaultIdNameMigration": handlers.migrateSharedVaultName,
-		"postPersonalvaultNameMigration":       handlers.migratePersonalVaultName,
-		"postPersonalvaultInitialize":          handlers.initializePersonalVault,
-		"getPersonalvaultDestructivereset":     handlers.getDestructiveResetEligibility,
-		"postPersonalvaultDestructivereset":    handlers.postDestructiveReset,
+		"getPersonalvault":                                   handlers.getPersonalVault,
+		"postSharedvaults":                                   handlers.createSharedVault,
+		"patchSharedvaultsVaultId":                           handlers.renameSharedVault,
+		"postSharedvaultsVaultIdNameMigration":               handlers.migrateSharedVaultName,
+		"postPersonalvaultNameMigration":                     handlers.migratePersonalVaultName,
+		"postPersonalvaultInitialize":                        handlers.initializePersonalVault,
+		"getPersonalvaultDestructivereset":                   handlers.getDestructiveResetEligibility,
+		"postPersonalvaultDestructivereset":                  handlers.postDestructiveReset,
+		"postPersonalvaultDestructiveresetEmailchallenge":    handlers.requestEmailVerifiedDestructiveReset,
+		"postPersonalvaultDestructiveresetEmailconfirmation": handlers.confirmEmailVerifiedDestructiveReset,
 	}
 }
 

@@ -31,6 +31,7 @@ docs/
 
 - [`product-status.md`](product-status.md) — current product status, supported client/capability matrix, and known limits.
 - [`advanced-recovery-security.md`](advanced-recovery-security.md) — Passkey-Assisted Recovery, Passkey-Assisted Unlock, Remembered Browser, and destructive reset boundaries.
+- [`email-verified-vault-reset-proposal.md`](email-verified-vault-reset-proposal.md) — approved and implemented email-verified destructive restart for users who cannot use passkey recovery.
 - [`encrypted-vault-backup.md`](encrypted-vault-backup.md) — encrypted archive export/import contracts and key handling.
 - [`offline-pwa-verification.md`](offline-pwa-verification.md) — read-only encrypted offline snapshots and PWA verification.
 - [`browser-acceptance-tests.md`](browser-acceptance-tests.md) — supported browser acceptance coverage.

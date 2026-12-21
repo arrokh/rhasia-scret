@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { PasskeyRecoveryReset } from "@/modules/crypto";
+import { EmailVerifiedPersonalVaultResetRequest } from "@/modules/vault-management/email-verified-reset";
 import { loadVaultPageContext, VaultPageFrame } from "@/modules/vault-management/page";
 import { DestructivePersonalVaultResetForm, OwnedSharedVaultResetBlocker } from "@/modules/vault-management";
 import {
@@ -39,7 +40,14 @@ async function VaultRecoveryContent() {
   return (
     <div className="p-5 sm:p-6">
       {eligibility.passkeyRecoveryEnrolled ? (
-        <PasskeyRecoveryReset />
+        <div className="grid gap-5">
+          <PasskeyRecoveryReset />
+          {eligibility.activeOwnedSharedVaults > 0 ? (
+            <OwnedSharedVaultResetBlocker vaultIds={eligibility.activeOwnedSharedVaultIds} />
+          ) : (
+            <EmailVerifiedPersonalVaultResetRequest />
+          )}
+        </div>
       ) : eligibility.activeOwnedSharedVaults > 0 ? (
         <OwnedSharedVaultResetBlocker vaultIds={eligibility.activeOwnedSharedVaultIds} />
       ) : (

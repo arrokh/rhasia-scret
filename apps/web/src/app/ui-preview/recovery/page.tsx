@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { EmailVerifiedPersonalVaultResetRequest } from "@/modules/vault-management/email-verified-reset";
 import { DestructivePersonalVaultResetForm } from "@/modules/vault-management";
 import { AppPage, PageHeader, SurfaceCard } from "@/shared/presentation/app-ui";
 
@@ -13,7 +14,10 @@ export default async function RecoveryPreviewPage() {
     <AppPage>
       <PageHeader title={t("title")} description={t("description")} />
       <SurfaceCard className="p-5 sm:p-6" aria-label={t("label")}>
-        <DestructivePersonalVaultResetForm />
+        <div className="grid gap-6">
+          <DestructivePersonalVaultResetForm />
+          <EmailVerifiedPersonalVaultResetRequest previewOnly />
+        </div>
       </SurfaceCard>
     </AppPage>
   );

@@ -163,6 +163,8 @@ func (repository *RetentionPurgeRepository) PurgeExpiredAuthState(ctx context.Co
 			{table: "magic_link_challenges", where: "expires_at <= $1"},
 			{table: "pwa_authentication_handoffs", where: "expires_at <= $1"},
 			{table: "account_deletion_challenges", where: "expires_at <= $1"},
+			{table: "personal_vault_reset_email_challenges", where: "expires_at <= $1"},
+			{table: "personal_vault_reset_email_confirmation_rate_limits", where: "expires_at <= $1"},
 			{table: "auth_sessions", where: "refresh_expires_at <= $1 OR revoked_at IS NOT NULL"},
 			{table: "anonymous_auth_rate_limit_windows", where: "expires_at <= $1"},
 		} {

@@ -61,6 +61,37 @@ func TestRetentionPurgeBoundsAuthStateAndReportsBacklog(t *testing.T) {
 	}
 }
 
+func TestRetentionPurgeRemovesExpiredPersonalVaultResetChallengesAndRateLimits(t *testing.T) {
+	pool := testsupport.NewDisposablePostgresPool(t)
+	ctx := context.Background()
+	repository, err := NewRetentionPurgeRepository(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	userID := testsupport.CreateSyntheticApplicationUser(t, pool)
+	challengeID := mustRetentionID(t)
+	tokenDigest := sha256.Sum256([]byte("synthetic-email-reset-token"))
+	ipDigest := sha256.Sum256([]byte("synthetic-client-ip"))
+	now := retentionTestNow
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO personal_vault_reset_email_challenges
+			(id, application_user_id, token_digest, verified_email_digest, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`, challengeID, userID, tokenDigest[:], ipDigest[:], now.Add(-time.Minute), now.Add(-16*time.Minute)); err != nil {
+		t.Fatalf("insert expired synthetic reset email challenge: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO personal_vault_reset_email_confirmation_rate_limits
+			(bucket_kind, bucket_digest, window_started_at, expires_at, request_count)
+		VALUES ('client_ip', $1, $2, $3, 1)`, ipDigest[:], now.Add(-20*time.Minute), now.Add(-10*time.Minute)); err != nil {
+		t.Fatalf("insert expired synthetic reset rate limit: %v", err)
+	}
+	if _, _, err := repository.PurgeExpiredAuthState(ctx, now, 10, 2); err != nil {
+		t.Fatalf("purge expired reset auth state: %v", err)
+	}
+	assertResetRowCount(t, ctx, pool, `SELECT count(*) FROM personal_vault_reset_email_challenges WHERE id = $1`, 0, challengeID)
+	assertResetRowCount(t, ctx, pool, `SELECT count(*) FROM personal_vault_reset_email_confirmation_rate_limits WHERE bucket_digest = $1`, 0, ipDigest[:])
+}
+
 func TestRetentionPurgeAccountsAndConcurrentBatches(t *testing.T) {
 	pool := testsupport.NewDisposablePostgresPool(t)
 	ctx := context.Background()

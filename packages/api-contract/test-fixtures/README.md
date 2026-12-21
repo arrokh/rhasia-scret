@@ -1,6 +1,6 @@
 # API contract fixtures
 
-`route-manifest.json` freezes the pre-migration 70-operation method/path inventory as synthetic contract metadata, not customer data. The Go API contract tests use it as an expected inventory; it is not generated from or backed by an active TypeScript server.
+`route-manifest.json` freezes the 72-operation method/path inventory as synthetic contract metadata, not customer data. The Go API contract tests use it as an expected inventory; it is not generated from or backed by an active TypeScript server.
 
 `http-golden.json` captures safe examples for health/time, the empty 204 session-revoke response, rejected proxy assertions, and implicit `HEAD` behavior.
 

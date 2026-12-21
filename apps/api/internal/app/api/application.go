@@ -207,6 +207,33 @@ func NewRouter(
 	if err != nil {
 		return nil, fmt.Errorf("create destructive Personal Vault reset repository: %w", err)
 	}
+	var emailVerifiedPersonalVaultResetService apiHandler.EmailVerifiedPersonalVaultResetService
+	if authConfiguration.Backend == apiService.AuthBackendPasswordless {
+		emailVerifiedResetRepository, repositoryErr := apiRepository.NewEmailVerifiedDestructivePersonalVaultResetRepository(
+			pool,
+			authConfiguration.Passwordless.MagicLinkSecret,
+			clock,
+		)
+		if repositoryErr != nil {
+			return nil, fmt.Errorf("create email-verified Personal Vault reset repository: %w", repositoryErr)
+		}
+		emailVerifiedResetSender, senderErr := apiService.NewPersonalVaultResetSMTPEmailSender(emailDelivery)
+		if senderErr != nil {
+			return nil, fmt.Errorf("create email-verified Personal Vault reset sender: %w", senderErr)
+		}
+		emailVerifiedPersonalVaultResetService, err = apiService.NewEmailVerifiedDestructivePersonalVaultResetService(
+			emailVerifiedResetRepository,
+			emailVerifiedResetSender,
+			apiService.EmailVerifiedDestructivePersonalVaultResetConfiguration{
+				AppOrigin:       authConfiguration.Passwordless.AppOrigin,
+				ChallengeSecret: authConfiguration.Passwordless.MagicLinkSecret,
+			},
+			clock,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("create email-verified Personal Vault reset service: %w", err)
+		}
+	}
 	sharedVaultRecoveryRepository, err := apiRepository.NewSharedVaultRecoveryRepository(pool, clock)
 	if err != nil {
 		return nil, fmt.Errorf("create Shared Vault recovery repository: %w", err)
@@ -297,11 +324,13 @@ func NewRouter(
 		apiHandler.NewPersonalAccountHandlers(identityHandlers, personalAccountRepository).OperationHandlers(),
 		apiHandler.NewSharedAccountHandlers(identityHandlers, sharedAccountRepository).OperationHandlers(),
 		apiHandler.NewVaultManagementHandlers(apiHandler.VaultManagementDependencies{
-			Authorizer:     identityHandlers,
-			Initializer:    personalVaultInitializationService,
-			PersonalVaults: personalVaultRepository,
-			SharedVaults:   sharedVaultRepository,
-			Resets:         destructivePersonalVaultResetRepository,
+			Authorizer:         identityHandlers,
+			Initializer:        personalVaultInitializationService,
+			PersonalVaults:     personalVaultRepository,
+			SharedVaults:       sharedVaultRepository,
+			Resets:             destructivePersonalVaultResetRepository,
+			EmailVerifiedReset: emailVerifiedPersonalVaultResetService,
+			WebOrigin:          environment.WebOrigin,
 		}).OperationHandlers(),
 		apiHandler.NewSharedVaultRecoveryHandlers(identityHandlers, sharedVaultRecoveryRepository).OperationHandlers(),
 		apiHandler.NewVaultKeyRotationHandlers(identityHandlers, vaultKeyRotationRepository).OperationHandlers(),

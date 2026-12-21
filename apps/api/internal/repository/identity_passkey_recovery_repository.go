@@ -51,6 +51,9 @@ func (repository *PasskeyRecoveryRepository) IssueChallenge(ctx context.Context,
 		return fmt.Errorf("begin passkey recovery challenge issuance: %w", err)
 	}
 	defer func() { _ = transaction.Rollback(ctx) }()
+	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, userID); err != nil {
+		return fmt.Errorf("lock Application User for passkey recovery challenge issuance: %w", err)
+	}
 	lockKey := userID + ":" + string(purpose)
 	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, lockKey); err != nil {
 		return fmt.Errorf("lock passkey recovery challenge issuance: %w", err)
@@ -78,6 +81,9 @@ func (repository *PasskeyRecoveryRepository) ConsumeChallenge(ctx context.Contex
 		return "", fmt.Errorf("begin passkey recovery challenge consumption: %w", err)
 	}
 	defer func() { _ = transaction.Rollback(ctx) }()
+	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, userID); err != nil {
+		return "", fmt.Errorf("lock Application User for passkey recovery challenge consumption: %w", err)
+	}
 	lockKey := userID + ":" + string(purpose)
 	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, lockKey); err != nil {
 		return "", fmt.Errorf("lock passkey recovery challenge consumption: %w", err)
@@ -210,6 +216,9 @@ func (repository *PasskeyRecoveryRepository) RemoveCredential(ctx context.Contex
 		return fmt.Errorf("begin passkey recovery credential removal: %w", err)
 	}
 	defer func() { _ = transaction.Rollback(ctx) }()
+	if _, err := transaction.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, userID); err != nil {
+		return fmt.Errorf("lock Application User for passkey recovery credential removal: %w", err)
+	}
 	if _, err := transaction.Exec(ctx, `DELETE FROM passkey_recovery_challenges WHERE user_id = $1`, userID); err != nil {
 		return fmt.Errorf("delete passkey recovery challenges: %w", err)
 	}

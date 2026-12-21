@@ -1045,6 +1045,32 @@
       "confirmDescription": "Every account, key, and encrypted Personal Vault value will be destroyed. This action cannot be undone.",
       "confirm": "Delete and reset"
     },
+    "emailVerifiedReset": {
+      "requestTitle": "Can't use your recovery passkey?",
+      "requestDescription": "Forgot your Vault Passphrase and cannot use your recovery passkey? Request a one-time link to restart your Personal Vault.",
+      "warningTitle": "This is permanent deletion, not recovery",
+      "warning": "If confirmed, this permanently deletes your old Personal Vault. Its data cannot be recovered.",
+      "requestDoesNotReset": "The email request does not reset anything. The link goes to your verified email and expires in 15 minutes.",
+      "acknowledgementRequired": "Confirm that you understand this permanent deletion.",
+      "acknowledgement": "I understand old Vault data cannot be recovered and accounts must be added again.",
+      "sending": "Sending link…",
+      "sendLink": "Send a restart link to my verified email",
+      "sent": "If delivery succeeds, check your verified email. Opening the link will not delete anything.",
+      "requestRateLimited": "Please wait before requesting another link.",
+      "requestBlocked": "You cannot reset while you own an active Shared Vault.",
+      "requestUnavailable": "Email delivery failed or the service is unavailable. No Vault data changed. Try later.",
+      "confirmPageTitle": "Confirm Personal Vault restart",
+      "confirmPageDescription": "Review the deletion warning. Confirm only if you intend to discard the old Vault.",
+      "confirmPageLabel": "Email-verified Personal Vault reset confirmation",
+      "backToSignIn": "Back to sign in",
+      "readingLink": "Checking the one-time reset link…",
+      "invalidLink": "This link is invalid, expired, or used. Request a new one from the recovery page.",
+      "confirmationWarning": "This link proves access to your verified email. It cannot recover or unlock old Vault data.",
+      "irreversibleWarning": "Continuing permanently deletes old Personal Vault data and keys and removes the server-held recovery registration and package. It also ends your active Shared Vault memberships as a Viewer and removes their server-held key envelopes. It does not remove the passkey from your authenticator. You must add your two-factor accounts again. Copies on other devices cannot be erased.",
+      "confirmationRateLimited": "Too many attempts. Wait before trying this link again.",
+      "confirmationBlocked": "An active Shared Vault you own now blocks the reset. Your old Vault is unchanged.",
+      "confirmationUnavailable": "Reset failed; no partial reset was saved. Check your connection and request a new link if needed."
+    },
     "pages": {
       "backVaults": "Back to vaults",
       "backAccounts": "Back to authenticator accounts",
@@ -1747,7 +1773,7 @@
     },
     "recovery": {
       "title": "Destructive reset",
-      "description": "This fixture contains no user data, ciphertext, or keys.",
+      "description": "This fixture contains no user data, ciphertext, or keys. Reset-email delivery is simulated.",
       "label": "Destructive reset preview"
     },
     "remembered": {

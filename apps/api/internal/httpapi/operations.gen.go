@@ -40,6 +40,8 @@ var serverOperationIDs = [...]string{
 	"postPersonalvaultNameMigration",
 	"getPersonalvaultDestructivereset",
 	"postPersonalvaultDestructivereset",
+	"postPersonalvaultDestructiveresetEmailchallenge",
+	"postPersonalvaultDestructiveresetEmailconfirmation",
 	"getUsercryptoprofile",
 	"postUsercryptoprofileRewrap",
 	"postUsercryptoprofileMigration",
@@ -119,6 +121,8 @@ var serverOperationRoutes = [...]OperationRoute{
 	{OperationID: "postPersonalvaultNameMigration", Method: "POST", Path: "/personal-vault/name/migration"},
 	{OperationID: "getPersonalvaultDestructivereset", Method: "GET", Path: "/personal-vault/destructive-reset"},
 	{OperationID: "postPersonalvaultDestructivereset", Method: "POST", Path: "/personal-vault/destructive-reset"},
+	{OperationID: "postPersonalvaultDestructiveresetEmailchallenge", Method: "POST", Path: "/personal-vault/destructive-reset/email-challenge"},
+	{OperationID: "postPersonalvaultDestructiveresetEmailconfirmation", Method: "POST", Path: "/personal-vault/destructive-reset/email-confirmation"},
 	{OperationID: "getUsercryptoprofile", Method: "GET", Path: "/user-crypto-profile"},
 	{OperationID: "postUsercryptoprofileRewrap", Method: "POST", Path: "/user-crypto-profile/rewrap"},
 	{OperationID: "postUsercryptoprofileMigration", Method: "POST", Path: "/user-crypto-profile/migration"},
@@ -293,6 +297,12 @@ func RegisterOperationHandlersWithOptions(router EchoRouter, server ServerInterf
 	router.POST(options.BaseURL+"/personal-vault/destructive-reset", func(ctx *echo.Context) error {
 		return server.PostPersonalvaultDestructivereset(ctx)
 	}, options.OperationMiddlewares["postPersonalvaultDestructivereset"]...)
+	router.POST(options.BaseURL+"/personal-vault/destructive-reset/email-challenge", func(ctx *echo.Context) error {
+		return server.PostPersonalvaultDestructiveresetEmailchallenge(ctx)
+	}, options.OperationMiddlewares["postPersonalvaultDestructiveresetEmailchallenge"]...)
+	router.POST(options.BaseURL+"/personal-vault/destructive-reset/email-confirmation", func(ctx *echo.Context) error {
+		return server.PostPersonalvaultDestructiveresetEmailconfirmation(ctx)
+	}, options.OperationMiddlewares["postPersonalvaultDestructiveresetEmailconfirmation"]...)
 	router.GET(options.BaseURL+"/user-crypto-profile", func(ctx *echo.Context) error {
 		return server.GetUsercryptoprofile(ctx)
 	}, options.OperationMiddlewares["getUsercryptoprofile"]...)
@@ -593,6 +603,14 @@ func (s *Server) GetPersonalvaultDestructivereset(ctx *echo.Context) error {
 
 func (s *Server) PostPersonalvaultDestructivereset(ctx *echo.Context) error {
 	return s.dispatch(ctx, "postPersonalvaultDestructivereset")
+}
+
+func (s *Server) PostPersonalvaultDestructiveresetEmailchallenge(ctx *echo.Context) error {
+	return s.dispatch(ctx, "postPersonalvaultDestructiveresetEmailchallenge")
+}
+
+func (s *Server) PostPersonalvaultDestructiveresetEmailconfirmation(ctx *echo.Context) error {
+	return s.dispatch(ctx, "postPersonalvaultDestructiveresetEmailconfirmation")
 }
 
 func (s *Server) GetUsercryptoprofile(ctx *echo.Context) error {

@@ -18,6 +18,10 @@ vi.mock("@/modules/vault-management", () => ({
   OwnedSharedVaultResetBlocker: ({ vaultIds }: { vaultIds: string[] }) =>
     createElement("div", { "data-testid": "owned-vault-blocker" }, `${vaultIds.length} owned vaults`),
 }));
+vi.mock("@/modules/vault-management/email-verified-reset", () => ({
+  EmailVerifiedPersonalVaultResetRequest: () =>
+    createElement("div", { "data-testid": "email-reset-request" }, "Email reset request form"),
+}));
 vi.mock("@/modules/vault-management/presentation/load-vault-page-context", () => ({
   loadVaultPageContext: mocks.loadVaultPageContext,
 }));
@@ -39,6 +43,7 @@ import { TestQueryProvider } from "@/tests/test-query-provider";
 
 describe("VaultRecoveryPage", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     mocks.loadVaultPageContext.mockResolvedValue({
       user: { id: "user-1", email: "person@example.test", status: "ACTIVE" },
       personalVault: { id: "personal-1", lifecycle: "ACTIVE" },
@@ -58,7 +63,7 @@ describe("VaultRecoveryPage", () => {
     expect(markup).not.toContain('data-testid="passkey-reset"');
   });
 
-  it("renders the non-destructive reset form when passkey recovery is enrolled", async () => {
+  it("renders passkey recovery and an email-reset fallback when recovery is enrolled", async () => {
     mocks.getEligibility.mockResolvedValue({
       passkeyRecoveryEnrolled: true,
       activeOwnedSharedVaults: 0,
@@ -68,6 +73,7 @@ describe("VaultRecoveryPage", () => {
     const markup = await renderRecoveryPage();
 
     expect(markup).toContain('data-testid="passkey-reset"');
+    expect(markup).toContain('data-testid="email-reset-request"');
     expect(markup).not.toContain('data-testid="destructive-reset"');
   });
 
@@ -92,6 +98,21 @@ describe("VaultRecoveryPage", () => {
 
     expect(markup).toContain('data-testid="owned-vault-blocker"');
     expect(markup).toContain("2 owned vaults");
+    expect(markup).not.toContain('data-testid="destructive-reset"');
+  });
+
+  it("keeps non-destructive passkey recovery but hides email reset while an owned Shared Vault blocks destruction", async () => {
+    mocks.getEligibility.mockResolvedValue({
+      passkeyRecoveryEnrolled: true,
+      activeOwnedSharedVaults: 1,
+      activeOwnedSharedVaultIds: ["vault-1"],
+    });
+
+    const markup = await renderRecoveryPage();
+
+    expect(markup).toContain('data-testid="passkey-reset"');
+    expect(markup).toContain('data-testid="owned-vault-blocker"');
+    expect(markup).not.toContain('data-testid="email-reset-request"');
     expect(markup).not.toContain('data-testid="destructive-reset"');
   });
 });

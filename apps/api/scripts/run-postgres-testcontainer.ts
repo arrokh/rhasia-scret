@@ -295,7 +295,7 @@ function verifySqitchRejectsUnexpectedObjects(
     if (
       verification.error ||
       verification.status === 0 ||
-      !output.includes("Expected 311 schema objects, found 316.")
+      !output.includes("Expected 340 schema objects, found 345.")
     ) {
       throw new Error("Sqitch verify did not reject synthetic untracked schema objects.");
     }
@@ -346,10 +346,47 @@ function verifySqitchLegacyAdoption(
   const legacySchemaFixture = readFileSync(LEGACY_SCHEMA_FIXTURE_PATH, "utf8");
   runPostgresSQL(postgresContainerID, legacyDatabase, undefined, legacySchemaFixture, false, true);
 
-  const freshSchema = dumpPublicSchema(postgresContainerID, POSTGRES_DATABASE);
+  const initDatabase = `rhasia_scret_init_${runID}`;
+  if (!/^rhasia_scret_init_[0-9a-f]{16}$/.test(initDatabase)) {
+    throw new Error("Synthetic init database name is invalid.");
+  }
+  runPostgresSQL(postgresContainerID, POSTGRES_DATABASE, `CREATE DATABASE ${initDatabase};`);
+  const initURL = new URL(baseDirectURL);
+  initURL.pathname = `/${initDatabase}`;
+  const initDeployment = spawnSync(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "--name",
+      `${migrationContainerName}-baseline`,
+      "--label",
+      `rhasia.scret.disposable-run-id=${runID}`,
+      "--label",
+      "rhasia.scret.purpose=sqitch-init-baseline-test",
+      "--network",
+      `container:${postgresContainerID}`,
+      "--env",
+      "DIRECT_URL",
+      imageTag,
+      "deploy",
+      "--to-change",
+      "init",
+    ],
+    {
+      cwd: repositoryRoot,
+      env: { ...process.env, DIRECT_URL: initURL.toString() },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  if (initDeployment.error || initDeployment.status !== 0) {
+    throw new Error("Sqitch could not create the synthetic init-only schema.");
+  }
+  const freshSchema = dumpPublicSchema(postgresContainerID, initDatabase);
   const legacySchema = dumpPublicSchema(postgresContainerID, legacyDatabase);
   if (legacySchema !== freshSchema) {
-    throw new Error("Synthetic Prisma-era schema does not match the fresh Sqitch init schema.");
+    throw new Error("Synthetic Prisma-era schema does not match a fresh Sqitch init-only schema.");
   }
 
   const sentinelID = `legacy-sentinel-${runID}`;

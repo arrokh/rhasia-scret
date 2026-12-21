@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "description": "Operation-level actor-to-resource decision map. Detailed SQL/source reasoning and historical review notes remain private. Paths are server-relative OpenAPI paths prefixed with /v1.",
-  "canonicalOperationCount": 70,
-  "inScopeOperationCount": 62,
+  "canonicalOperationCount": 72,
+  "inScopeOperationCount": 64,
   "excludedOperations": [
     {
       "method": "POST",
@@ -104,6 +104,21 @@
       "tests": [
         "apps/api/internal/handler/vault_management_destructive_personal_vault_reset_test.go",
         "apps/api/internal/repository/vault_management_destructive_personal_vault_reset_repository_test.go"
+      ]
+    },
+    "personal-vault-email-reset": {
+      "actor": "Challenge issuance requires the session-verifier-derived Application User ID; confirmation requires only the purpose-bound one-time email challenge and a same-origin browser POST.",
+      "decision": "Issuance requires destructive-mutation authorization and binds a short-lived, single-use challenge to the actor's current verified email. Confirmation creates no session, rechecks email binding and active owned Shared Vault blockers under a user lock, and atomically consumes the challenge while destructively resetting only that actor's Personal Vault.",
+      "sources": [
+        "apps/api/internal/handler/vault_management_email_verified_destructive_reset.go",
+        "apps/api/internal/service/vault_management_email_verified_destructive_reset.go",
+        "apps/api/internal/repository/vault_management_email_verified_destructive_reset_repository.go",
+        "apps/api/internal/repository/vault_management_personal_vault_reset_transaction.go"
+      ],
+      "tests": [
+        "apps/api/internal/handler/vault_management_email_verified_destructive_reset_test.go",
+        "apps/api/internal/service/vault_management_email_verified_destructive_reset_test.go",
+        "apps/api/internal/repository/vault_management_email_verified_destructive_reset_repository_test.go"
       ]
     },
     "personal-account-read": {
@@ -562,6 +577,16 @@
       "method": "POST",
       "path": "/v1/personal-vault/destructive-reset",
       "family": "personal-vault-reset"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/personal-vault/destructive-reset/email-challenge",
+      "family": "personal-vault-email-reset"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/personal-vault/destructive-reset/email-confirmation",
+      "family": "personal-vault-email-reset"
     },
     {
       "method": "GET",
