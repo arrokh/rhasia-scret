@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
       -ldflags="-s -w -X github.com/nooroctavian/rhasia-scret/apps/api/internal/buildinfo.Version=${PRODUCT_VERSION} -X github.com/nooroctavian/rhasia-scret/apps/api/internal/buildinfo.Commit=${COMMIT_SHA}" \
       -o /out/api ./cmd/api
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 ARG COMMIT_SHA
 LABEL org.opencontainers.image.revision="${COMMIT_SHA}"
 RUN apk add --no-cache ca-certificates \
