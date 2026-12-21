@@ -2,6 +2,8 @@
 
 The Sqitch project is configured in `apps/api/sqitch.conf`; its plan and SQL scripts live here. Targets and credentials are supplied at run time. Never commit database URLs or credentials to the project configuration or plan.
 
+Use a direct connection or the Supabase shared **Session** pooler on port 5432 for `DIRECT_URL`. Never use transaction pooling for Sqitch. See [migration connection requirements](../../../../docs/self-hosting.md#2-apply-postgresql-schema-with-sqitch). Target authorization and baseline comparison are required independently of the connection mode.
+
 ## Immutable `init` baseline
 
 `init` is the cutover baseline for the current application schema. Its deploy DDL comes from a schema-only PostgreSQL 16.15 dump of a fresh, synthetic database after the checked-in Prisma migration history and its staged passwordless migration procedure were applied. The dump contains no application rows and excludes `_prisma_migrations`; it preserves the physical column order created by historical `ALTER TABLE ... ADD COLUMN` changes, which differs from Prisma model field order in several tables.
@@ -18,6 +20,12 @@ While `init` is the latest deployed API change, its verify script checks the clo
 Sqitch runs every deployed verify script against the current database. Therefore, once a later schema change exists, the immutable `init` verifier defers its exact-snapshot check; each later change's verify script must check the complete current application-schema fingerprint and reject untracked objects. Future schema changes belong in new Sqitch changes; do not edit the deployed baseline.
 
 The baseline cannot safely be reverted after application data exists. `revert/init.sql` always fails closed. Never use it to roll back application data; use a separately reviewed forward fix or approved restore procedure. Disposable test databases are cleaned up by deleting only their run-owned Compose project and volume.
+
+### Row-level security profiles
+
+The `init` deploy script is unchanged. Its verifier accepts two exact fingerprints: the original 21 tables with row-level security (RLS) disabled, or the same tables with RLS enabled on every table. The reset change creates both new tables and enables RLS in one transaction. Both resulting fingerprints require RLS on those two tables. No client access policies are added. Before rollout, confirm that the API runtime uses the role that creates the tables or inherits its ownership privileges. A separate non-owner role with ordinary table grants alone cannot use these tables. If ownership differs, stop and review the role design rather than granting broad bypass privileges. The disposable check exercises owner writes and reads and confirms a separate reader sees no rows.
+
+The disposable test derives the protected fixture from synthetic legacy DDL, checks registration preserves the schema, applies pending changes, and checks for drift. The fingerprints include RLS flags, forced RLS and policies. They do not pin a database to its original profile: check the expected profile before and after adoption. Never disable RLS to make verification pass.
 
 ## Fresh install and existing-schema adoption
 

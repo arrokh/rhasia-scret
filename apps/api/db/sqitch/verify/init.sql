@@ -198,7 +198,11 @@ BEGIN
     IF actual_object_count <> 311 THEN
         RAISE EXCEPTION 'Expected 311 schema objects, found %.', actual_object_count;
     END IF;
-        IF actual_fingerprint <> 'b81a989c05af1325f6faadd7e1b0b6fa' THEN
+        -- Exact profiles only: the original 21 tables have RLS uniformly off or on.
+        IF actual_fingerprint NOT IN (
+            'b81a989c05af1325f6faadd7e1b0b6fa',
+            '277605aaf28e3af736a67bda8698113d'
+        ) THEN
             RAISE EXCEPTION 'Application schema fingerprint mismatch: %.', actual_fingerprint;
         END IF;
     END IF;

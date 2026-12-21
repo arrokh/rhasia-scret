@@ -5,6 +5,29 @@ import (
 	"testing"
 )
 
+func TestSupabaseMigrationEndpoints(t *testing.T) {
+	t.Parallel()
+	for _, endpoint := range []string{"synthetic.pooler.supabase.com:5432", "db.synthetic.supabase.co"} {
+		for mode, want := range map[string]string{"": "require", "?sslmode=verify-full": "verify-full"} {
+			_, env, err := deriveSqitchConfiguration("postgresql://operator.synthetic@" + endpoint + "/postgres" + mode)
+			if err != nil || env["PGSSLMODE"] != want || env["PGUSER"] != "operator.synthetic" || env["PGPORT"] != "5432" {
+				t.Fatalf("unexpected migration configuration for %s: %v", endpoint, err)
+			}
+		}
+	}
+	for _, endpoint := range []string{
+		"synthetic.pooler.supabase.com:6543/postgres",
+		"db.synthetic.supabase.co:6543/postgres",
+		"synthetic.POOLER.SUPABASE.COM.:6432/postgres",
+		"synthetic.pooler.supabase.com:5432/postgres?sslmode=prefer",
+		"db.synthetic.supabase.co/postgres?sslmode=disable",
+	} {
+		if _, _, err := deriveSqitchConfiguration("postgresql://operator.synthetic@" + endpoint); err == nil {
+			t.Fatalf("accepted unsupported endpoint %s", endpoint)
+		}
+	}
+}
+
 func TestDeriveSqitchConfigurationConvertsPrismaPostgresURL(t *testing.T) {
 	t.Parallel()
 
