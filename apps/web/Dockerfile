@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ARG COMMIT_SHA=unknown
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS base
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=${PNPM_HOME}:${PATH}
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -28,7 +28,7 @@ COPY packages/api-contract packages/api-contract
 COPY tools/self-hosted-configure.mjs tools/self-hosted-configure.d.mts tools/self-hosted.mjs tools/self-hosted-origin.mjs tools/self-hosted-configure-page.mjs tools/
 RUN pnpm --filter @rhasia-scret/web build
 
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS node-runtime
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS node-runtime
 
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
 ARG COMMIT_SHA
