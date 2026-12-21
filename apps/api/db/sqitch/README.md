@@ -2,6 +2,8 @@
 
 The Sqitch project is configured in `apps/api/sqitch.conf`; its plan and SQL scripts live here. Targets and credentials are supplied at run time. Never commit database URLs or credentials to the project configuration or plan.
 
+Use a direct connection or the Supabase shared **Session** pooler on port 5432 for `DIRECT_URL`. Never use transaction pooling for Sqitch. See [migration connection requirements](../../../../docs/self-hosting.md#2-apply-postgresql-schema-with-sqitch). Target authorization and baseline comparison are required independently of the connection mode.
+
 ## Immutable `init` baseline
 
 `init` is the cutover baseline for the current application schema. Its deploy DDL comes from a schema-only PostgreSQL 16.15 dump of a fresh, synthetic database after the checked-in Prisma migration history and its staged passwordless migration procedure were applied. The dump contains no application rows and excludes `_prisma_migrations`; it preserves the physical column order created by historical `ALTER TABLE ... ADD COLUMN` changes, which differs from Prisma model field order in several tables.

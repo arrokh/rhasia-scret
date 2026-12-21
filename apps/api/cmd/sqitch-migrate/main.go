@@ -103,7 +103,32 @@ func deriveSqitchConfiguration(directURL string) (string, map[string]string, err
 		}
 		environment[environmentName] = value
 	}
+	if err := validateMigrationEndpoint(parsed.Hostname(), portNumber, environment); err != nil {
+		return "", nil, err
+	}
 	return target, environment, nil
+}
+
+// Supabase offers both shared and dedicated transaction poolers. Port
+// numbers alone do not identify the pooling mode of other providers.
+func validateMigrationEndpoint(host string, port int, environment map[string]string) error {
+	host = strings.TrimRight(strings.ToLower(host), ".")
+	shared := strings.HasSuffix(host, ".pooler.supabase.com")
+	dedicated := strings.HasPrefix(host, "db.") && strings.HasSuffix(host, ".supabase.co")
+	if !shared && !dedicated {
+		return nil
+	}
+	if port != 5432 {
+		return errors.New("Sqitch requires a Supabase direct or session endpoint on port 5432; transaction pooling is unsupported")
+	}
+	switch environment["PGSSLMODE"] {
+	case "":
+		environment["PGSSLMODE"] = "require"
+	case "require", "verify-ca", "verify-full":
+	default:
+		return errors.New("Supabase migration connections require TLS")
+	}
+	return nil
 }
 
 var postgresParameterEnvironment = map[string]string{
