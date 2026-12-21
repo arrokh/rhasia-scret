@@ -408,12 +408,28 @@ function verifySqitchLegacyAdoption(
   if (sentinelBefore !== `${sentinelID}|${sentinelEmail}|ACTIVE|1` || userCountBefore !== "1") {
     throw new Error("Synthetic legacy sentinel fixture was not isolated as expected.");
   }
+  const protectedDatabase = `rhasia_scret_rls_${runID}`;
+  runPostgresSQL(
+    postgresContainerID,
+    POSTGRES_DATABASE,
+    `CREATE DATABASE ${protectedDatabase} TEMPLATE ${legacyDatabase};`,
+  );
+  const protectedSQL = (sql: string) => runPostgresSQL(postgresContainerID, protectedDatabase, sql, undefined, true);
+  protectedSQL(`
+    DO $$
+    DECLARE tbl record;
+    BEGIN
+      FOR tbl IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl.tablename);
+      END LOOP;
+    END $$;
+  `);
   const schemaBeforeAdoption = dumpPublicSchema(postgresContainerID, legacyDatabase);
 
-  const adoptionURL = new URL(baseDirectURL);
-  adoptionURL.pathname = `/${legacyDatabase}`;
-  const runMigration = (args: string[]) =>
-    spawnSync(
+  const runMigration = (database: string, args: string[]) => {
+    const adoptionURL = new URL(baseDirectURL);
+    adoptionURL.pathname = `/${database}`;
+    return spawnSync(
       "docker",
       [
         "run",
@@ -438,12 +454,12 @@ function verifySqitchLegacyAdoption(
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
-
-  const registration = runMigration(["deploy", "--log-only", "--to-change", "init"]);
+  };
+  const registration = runMigration(legacyDatabase, ["deploy", "--log-only", "--to-change", "init"]);
   if (registration.error || registration.status !== 0) {
     throw new Error("Sqitch could not register init against the synthetic legacy schema.");
   }
-  const verification = runMigration(["verify"]);
+  const verification = runMigration(legacyDatabase, ["verify"]);
   if (verification.error || verification.status !== 0) {
     throw new Error("Sqitch could not verify the synthetic legacy schema after log-only adoption.");
   }
@@ -473,9 +489,73 @@ function verifySqitchLegacyAdoption(
   ) {
     throw new Error("Sqitch legacy adoption changed the application schema or synthetic sentinel data.");
   }
+  const protectedSchema = dumpPublicSchema(postgresContainerID, protectedDatabase);
+  const expectSuccess = (args: string[]) => {
+    const result = runMigration(protectedDatabase, args);
+    if (result.error || result.status !== 0) throw new Error(`Synthetic RLS adoption failed: ${args.join(" ")}`);
+  };
+  const rejectDrift = (table: string) => {
+    protectedSQL(`ALTER TABLE public.${table} DISABLE ROW LEVEL SECURITY;`);
+    const result = runMigration(protectedDatabase, ["verify"]);
+    if (result.error || result.status === 0 || !/fingerprint mismatch/.test(result.stdout + result.stderr)) {
+      throw new Error("Sqitch did not detect synthetic row security drift.");
+    }
+    protectedSQL(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;`);
+  };
+  expectSuccess(["deploy", "--log-only", "--to-change", "init"]);
+  expectSuccess(["verify"]);
+  if (dumpPublicSchema(postgresContainerID, protectedDatabase) !== protectedSchema) {
+    throw new Error("Sqitch registration changed the synthetic RLS schema.");
+  }
+  rejectDrift("application_users");
+  expectSuccess(["deploy", "--verify"]);
+  expectSuccess(["verify"]);
+  rejectDrift("personal_vault_reset_email_challenges");
+  rejectDrift("personal_vault_reset_email_confirmation_rate_limits");
+  expectSuccess(["verify"]);
+  if (
+    protectedSQL(sentinelQuery) !== sentinelBefore ||
+    protectedSQL("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND rowsecurity;") !== "23"
+  ) {
+    throw new Error("Synthetic RLS adoption lost row security or changed the sentinel.");
+  }
+  verifyResetTableAccess(protectedSQL, sentinelID);
   console.info(
     "Synthetic legacy schema matched fresh Sqitch init; log-only adoption preserved schema and sentinel rows.",
   );
+}
+
+function verifyResetTableAccess(runSQL: (sql: string) => string, sentinelID: string): void {
+  // Exercise the owner contract without relying on the Testcontainer superuser's RLS bypass.
+  runSQL(`
+    BEGIN;
+    CREATE ROLE reset_owner NOLOGIN NOSUPERUSER NOBYPASSRLS;
+    CREATE ROLE reset_reader NOLOGIN NOSUPERUSER NOBYPASSRLS;
+    GRANT USAGE ON SCHEMA public TO reset_owner, reset_reader;
+    ALTER TABLE public.personal_vault_reset_email_challenges OWNER TO reset_owner;
+    ALTER TABLE public.personal_vault_reset_email_confirmation_rate_limits OWNER TO reset_owner;
+    GRANT SELECT ON public.personal_vault_reset_email_challenges,
+      public.personal_vault_reset_email_confirmation_rate_limits TO reset_reader;
+    SET LOCAL ROLE reset_owner;
+    INSERT INTO public.personal_vault_reset_email_challenges
+      (id, application_user_id, token_digest, verified_email_digest, expires_at)
+      VALUES ('synthetic', '${sentinelID}', repeat('a', 32)::bytea, repeat('b', 32)::bytea, now() + interval '15 minutes');
+    INSERT INTO public.personal_vault_reset_email_confirmation_rate_limits
+      (bucket_kind, bucket_digest, window_started_at, expires_at, request_count)
+      VALUES ('token', repeat('a', 32)::bytea, now(), now() + interval '10 minutes', 1);
+    DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM public.personal_vault_reset_email_challenges)
+        OR NOT EXISTS (SELECT FROM public.personal_vault_reset_email_confirmation_rate_limits)
+      THEN RAISE EXCEPTION 'Owner access failed'; END IF;
+    END $$;
+    SET LOCAL ROLE reset_reader;
+    DO $$ BEGIN
+      IF EXISTS (SELECT FROM public.personal_vault_reset_email_challenges)
+        OR EXISTS (SELECT FROM public.personal_vault_reset_email_confirmation_rate_limits)
+      THEN RAISE EXCEPTION 'Non-owner read reset data'; END IF;
+    END $$;
+    ROLLBACK;
+  `);
 }
 
 function runPostgresSQL(

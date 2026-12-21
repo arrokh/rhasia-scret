@@ -1,6 +1,8 @@
 -- Deploy email_verified_personal_vault_reset
 -- One-time, purpose-specific, server-side digests only; no raw reset token or email is stored.
 
+BEGIN;
+
 CREATE TABLE public.personal_vault_reset_email_challenges (
     id text NOT NULL,
     application_user_id text NOT NULL,
@@ -41,3 +43,8 @@ CREATE TABLE public.personal_vault_reset_email_confirmation_rate_limits (
 
 CREATE INDEX personal_vault_reset_confirmation_expires_at_idx
     ON public.personal_vault_reset_email_confirmation_rate_limits USING btree (expires_at);
+
+ALTER TABLE public.personal_vault_reset_email_challenges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.personal_vault_reset_email_confirmation_rate_limits ENABLE ROW LEVEL SECURITY;
+
+COMMIT;

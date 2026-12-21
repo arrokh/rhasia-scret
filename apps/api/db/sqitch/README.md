@@ -19,6 +19,12 @@ Sqitch runs every deployed verify script against the current database. Therefore
 
 The baseline cannot safely be reverted after application data exists. `revert/init.sql` always fails closed. Never use it to roll back application data; use a separately reviewed forward fix or approved restore procedure. Disposable test databases are cleaned up by deleting only their run-owned Compose project and volume.
 
+### Row-level security profiles
+
+The `init` deploy script is unchanged. Its verifier accepts two exact fingerprints: the original 21 tables with row-level security (RLS) disabled, or the same tables with RLS enabled on every table. The reset change creates both new tables and enables RLS in one transaction. Both resulting fingerprints require RLS on those two tables. No client access policies are added. Before rollout, confirm that the API runtime uses the role that creates the tables or inherits its ownership privileges. A separate non-owner role with ordinary table grants alone cannot use these tables. If ownership differs, stop and review the role design rather than granting broad bypass privileges. The disposable check exercises owner writes and reads and confirms a separate reader sees no rows.
+
+The disposable test derives the protected fixture from synthetic legacy DDL, checks registration preserves the schema, applies pending changes, and checks for drift. The fingerprints include RLS flags, forced RLS and policies. They do not pin a database to its original profile: check the expected profile before and after adoption. Never disable RLS to make verification pass.
+
 ## Fresh install and existing-schema adoption
 
 For a fresh database, deploy the baseline and verify it:
