@@ -2,8 +2,11 @@ import { createServer } from "node:net";
 
 export const BROWSER_TEST_PORT_OFFSET = 1;
 export const BROWSER_API_PORT_OFFSET = 5687;
-const MIN_BROWSER_TEST_BASE_PORT = 3_200;
-const MAX_BROWSER_TEST_BASE_PORT = 65_534 - BROWSER_API_PORT_OFFSET - BROWSER_TEST_PORT_OFFSET;
+// Probes release their sockets before Playwright starts the listeners. Keep the
+// whole block below Linux's default ephemeral range so outbound connections
+// during startup cannot claim a just-probed port on CI runners.
+const MIN_BROWSER_TEST_BASE_PORT = 11_000;
+const MAX_BROWSER_TEST_BASE_PORT = 32_767 - BROWSER_API_PORT_OFFSET - BROWSER_TEST_PORT_OFFSET;
 const PORT_ALLOCATION_ATTEMPTS = 20;
 
 type PortSource = Readonly<{
