@@ -30,7 +30,7 @@ RUN pnpm --filter @rhasia-scret/web build
 
 FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS node-runtime
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 ARG COMMIT_SHA
 LABEL org.opencontainers.image.revision="${COMMIT_SHA}"
 ENV NODE_ENV=production
