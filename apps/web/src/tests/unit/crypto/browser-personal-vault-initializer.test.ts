@@ -3,10 +3,8 @@ import { initializePersonalVaultInBrowser } from "@/modules/crypto/infrastructur
 import { clearPersonalVaultInitializationMaterial } from "@rhasia-scret/client-vault-core";
 
 describe("initializePersonalVaultInBrowser", () => {
-  it("requires twelve characters for a newly created custom Vault Passphrase", async () => {
-    await expect(initializePersonalVaultInBrowser("short", "Personal Vault")).rejects.toThrow(
-      "at least twelve characters",
-    );
+  it("rejects fewer than four characters for a newly created custom Vault Passphrase", async () => {
+    await expect(initializePersonalVaultInBrowser("abc", "Personal Vault")).rejects.toThrow("4–128 characters");
 
     const material = await initializePersonalVaultInBrowser("abcdefgh1234", "Personal Vault");
     expect(material.encryptionVersion).toBe(1);

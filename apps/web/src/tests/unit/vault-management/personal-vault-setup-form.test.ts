@@ -26,7 +26,8 @@ const cryptoMocks = vi.hoisted(() => ({
     },
   ),
   validateNewVaultUnlockSecret: vi.fn((secret: string) => {
-    if (Array.from(secret.trim()).length < 12) throw new Error("At least twelve characters are required.");
+    const length = Array.from(secret.trim()).length;
+    if (length < 4 || length > 128) throw new Error("Expected 4–128 characters.");
   }),
 }));
 const navigationMocks = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
@@ -103,7 +104,7 @@ describe("PersonalVaultSetupForm", () => {
 
     expect(submit?.disabled).toBe(false);
     expect(container.querySelector("output")).toBeNull();
-    expect(container.textContent).toContain("minimal 12 karakter");
+    expect(container.textContent).toContain("4–128 karakter");
 
     const form = container.querySelector<HTMLFormElement>("form");
     const customSecret = container.querySelector<HTMLInputElement>("#custom-unlock-secret");
@@ -138,14 +139,14 @@ describe("PersonalVaultSetupForm", () => {
     );
 
     await act(async () => {
-      setInputValue(customSecret, "short");
-      setInputValue(confirmation, "short");
+      setInputValue(customSecret, "abc");
+      setInputValue(confirmation, "abc");
       acknowledgement?.click();
     });
     expect(customSecret?.getAttribute("data-personal-vault-passphrase-valid")).toBe("false");
     await act(async () => form?.requestSubmit());
 
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("minimal 12 karakter");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("4–128 karakter");
     expect(confirmation?.getAttribute("aria-invalid")).toBe("false");
     expect(cryptoMocks.initializePersonalVaultInBrowser).not.toHaveBeenCalled();
 
