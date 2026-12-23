@@ -11,10 +11,10 @@ describe("browser test port allocation", () => {
     expect(() => parseBrowserTestPort("80")).toThrow("between 1024 and 65534");
   });
 
-  it("allocates a valid browser port block when no port is configured", async () => {
+  it("keeps automatic web and API ports below the Linux ephemeral range", async () => {
     const port = await resolveBrowserTestPort({});
 
-    expect(port).toBeGreaterThanOrEqual(1024);
-    expect(port + 5688).toBeLessThanOrEqual(65534);
+    expect(port).toBeGreaterThanOrEqual(11_000);
+    expect(port + 5688).toBeLessThan(32_768);
   });
 });
