@@ -97,6 +97,119 @@ describe("Secure Share Link creation workflow", () => {
     expect(linkVerifier).toEqual(new Uint8Array(32));
   });
 
+  it("reports a lost redemption response as uncertain for only the looked-up Vault", async () => {
+    const vaultKeyWrap = new Uint8Array(13).fill(4);
+    const linkVerifier = new Uint8Array(32).fill(8);
+    const transport = {
+      lookup: async () => ({
+        id: "invitation-1",
+        vaultId: "vault-1",
+        encryptedPackage: Buffer.alloc(13, 3).toString("base64"),
+        keyVersion: 7,
+      }),
+      redeem: async () => {
+        throw new Error("synthetic transport failure");
+      },
+    };
+    const crypto = {
+      digestSha256: async () => linkVerifier.slice(),
+      redeemMaterial: async () => ({ linkVerifier: linkVerifier.slice(), encryptedVaultKey: vaultKeyWrap }),
+    };
+
+    const { SecureShareLinkRedemptionError, redeemSecureShareLink } = await import("../src/index");
+    await expect(
+      redeemSecureShareLink(
+        "synthetic-link-secret",
+        {
+          profileId: "profile-1",
+          publicKey: { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) },
+        },
+        { crypto, transport },
+      ),
+    ).rejects.toMatchObject({
+      name: SecureShareLinkRedemptionError.name,
+      stage: "redemption",
+      outcome: "uncertain",
+      vaultId: "vault-1",
+      category: "connectivity",
+    });
+    expect(vaultKeyWrap).toEqual(new Uint8Array(13));
+    expect(linkVerifier).toEqual(new Uint8Array(32).fill(8));
+  });
+
+  it("classifies authenticated-session failures separately from unavailable invitations", async () => {
+    const { SecureShareLinkHttpTransportError, SecureShareLinkRedemptionError, redeemSecureShareLink } =
+      await import("../src/index");
+    const requestId = "0123456789abcdef0123456789abcdef";
+    const transport = {
+      lookup: async () => {
+        throw new SecureShareLinkHttpTransportError(401, "authentication_required", requestId);
+      },
+      redeem: async () => undefined,
+    };
+    await expect(
+      redeemSecureShareLink(
+        "synthetic-link-secret",
+        {
+          profileId: "profile-1",
+          publicKey: { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) },
+        },
+        {
+          crypto: {
+            digestSha256: async () => new Uint8Array(32).fill(8),
+            redeemMaterial: async () => {
+              throw new Error("redemption material should not be requested after a session failure");
+            },
+          },
+          transport,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: SecureShareLinkRedemptionError.name,
+      stage: "lookup",
+      outcome: "session",
+      requestId,
+      category: "session",
+    });
+  });
+
+  it.each([
+    { status: 429, code: "rate_limited", category: "throttled" },
+    { status: 503, code: "service_unavailable", category: "service" },
+  ])("preserves the bounded $category category for a lookup failure", async ({ status, code, category }) => {
+    const { SecureShareLinkHttpTransportError, SecureShareLinkRedemptionError, redeemSecureShareLink } =
+      await import("../src/index");
+    const transport = {
+      lookup: async () => {
+        throw new SecureShareLinkHttpTransportError(status, code);
+      },
+      redeem: async () => undefined,
+    };
+    await expect(
+      redeemSecureShareLink(
+        "synthetic-link-secret",
+        {
+          profileId: "profile-1",
+          publicKey: { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) },
+        },
+        {
+          crypto: {
+            digestSha256: async () => new Uint8Array(32).fill(8),
+            redeemMaterial: async () => {
+              throw new Error("redemption material should not be requested after a lookup failure");
+            },
+          },
+          transport,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: SecureShareLinkRedemptionError.name,
+      stage: "lookup",
+      outcome: "retryable",
+      category,
+    });
+  });
+
   it("clears the verifier and derived link key when link redemption fails", async () => {
     const linkVerifier = new Uint8Array(32).fill(1);
     const linkKey = new Uint8Array(32).fill(2);

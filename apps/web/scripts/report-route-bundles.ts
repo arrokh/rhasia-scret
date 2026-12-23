@@ -13,8 +13,8 @@ const routeManifests = {
 
 const budgets = {
   rawBytes: 750_000,
-  // Allow the measured 346-byte gzip increase from email-reset recovery; review further growth separately.
-  gzipBytes: 227_500,
+  // The INV-01–09 recovery and expiry UI measures 228,822 gzip bytes; review further growth separately.
+  gzipBytes: 229_000,
 } as const;
 
 function argument(name: string, fallback?: string): string {

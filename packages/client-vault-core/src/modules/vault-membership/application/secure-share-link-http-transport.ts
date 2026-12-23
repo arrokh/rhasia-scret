@@ -12,6 +12,7 @@ export class SecureShareLinkHttpTransportError extends Error {
   public constructor(
     public readonly status: number,
     public readonly code: string,
+    public readonly requestId?: string,
   ) {
     super(`Secure Share Link request failed with ${status} (${code}).`);
     this.name = "SecureShareLinkHttpTransportError";
@@ -142,7 +143,15 @@ async function requestError(response: PlatformHttpResponse): Promise<SecureShare
   } catch {
     // Normalize malformed failure bodies without retaining their contents.
   }
-  return new SecureShareLinkHttpTransportError(response.status, code);
+  return new SecureShareLinkHttpTransportError(response.status, code, safeRequestId(response));
+}
+
+function safeRequestId(response: PlatformHttpResponse): string | undefined {
+  const value = response.headers.get("x-request-id");
+  if (!value) return undefined;
+  if (/^(?:[0-9a-f]{16,64}|[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.test(value))
+    return value;
+  return undefined;
 }
 
 function normalizeEmail(value: string): string {
