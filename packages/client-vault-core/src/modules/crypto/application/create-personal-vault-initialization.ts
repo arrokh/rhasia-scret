@@ -103,6 +103,6 @@ export function validateVaultUnlockSecret(secret: string): void {
 
 export function validateNewVaultUnlockSecret(secret: string): void {
   validateVaultUnlockSecret(secret);
-  if (Array.from(secret.trim()).length < 12)
-    throw new Error("A new Vault Unlock Secret must contain at least twelve characters.");
+  const length = Array.from(secret.trim()).length;
+  if (length < 4 || length > 128) throw new Error("A new Vault Unlock Secret must contain 4–128 characters.");
 }
