@@ -1101,7 +1101,7 @@ test("a passwordless invitation recipient keeps the invitation through Personal 
     await openInvitationLink(signInPage, invitation);
     await expect(signInPage.locator("#email")).toBeVisible();
     await expect.poll(() => safePagePath(signInPage)).toMatch(/^\/sign-in\?[^#]+$/);
-    expect(await signInPage.evaluate(() => window.location.hash === "")).toBe(true);
+    await expect.poll(() => isPageFragmentCleared(signInPage)).toBe(true);
     await callbackPage.route("**/api/v1/auth/magic-link/redeem", async (route) => {
       await recipientContext.addCookies([
         {
@@ -1522,6 +1522,14 @@ async function safePagePath(page: Page): Promise<string> {
     return await page.evaluate(() => `${window.location.pathname}${window.location.search}`);
   } catch {
     return "";
+  }
+}
+
+async function isPageFragmentCleared(page: Page): Promise<boolean> {
+  try {
+    return await page.evaluate(() => window.location.hash === "");
+  } catch {
+    return false;
   }
 }
 
