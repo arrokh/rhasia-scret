@@ -3,6 +3,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createConnectedTestContainer } from "@/tests/connected-test-container";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -102,7 +103,7 @@ describe("EmailSignInForm", () => {
   });
 
   it("renders accessible TanStack validation warnings and blocks invalid submissions", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
 
@@ -130,7 +131,7 @@ describe("EmailSignInForm", () => {
     mocks.requestEmailSignInLink
       .mockResolvedValueOnce({ status: "sent" })
       .mockResolvedValueOnce({ status: "rate_limited" });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
 
@@ -162,7 +163,7 @@ describe("EmailSignInForm", () => {
       returnPath: "/vaults/invitations/redeem",
     });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
 
@@ -205,7 +206,7 @@ describe("EmailSignInForm", () => {
       throw new Error("synthetic session announcement failure");
     });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -222,7 +223,7 @@ describe("EmailSignInForm", () => {
     });
     mocks.isPwaDisplayMode.mockReturnValue(true);
     mocks.requestEmailSignInLink.mockReturnValueOnce(request);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -251,7 +252,7 @@ describe("EmailSignInForm", () => {
     mocks.requestEmailSignInLink.mockReturnValueOnce(request);
     mocks.pollPwaAuthenticationHandoff.mockResolvedValueOnce({ accepted: true, returnPath: "/vaults" });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -278,7 +279,7 @@ describe("EmailSignInForm", () => {
     mocks.readProvisionalPwaAuthenticationHandoff.mockReturnValue({ handoff: provisionalHandoff, expiresAt });
     mocks.readPwaAuthenticationHandoffExpiresAt.mockReturnValue(expiresAt);
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => Promise.resolve());
@@ -292,7 +293,7 @@ describe("EmailSignInForm", () => {
     mocks.readPwaAuthenticationHandoff.mockReturnValue(null);
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "sent", challengeExpiresInSeconds: 900 });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -307,7 +308,7 @@ describe("EmailSignInForm", () => {
     mocks.readPwaAuthenticationHandoff.mockReturnValue({ handoffId: "pwa-handoff-123456", verifier: "v".repeat(43) });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
     await act(async () => Promise.resolve());
@@ -331,7 +332,7 @@ describe("EmailSignInForm", () => {
     mocks.createPwaAuthenticationHandoff.mockReturnValueOnce(provisionalHandoff);
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "error", definitivelyRejected: false });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -353,7 +354,7 @@ describe("EmailSignInForm", () => {
     mocks.createPwaAuthenticationHandoff.mockReturnValueOnce(replacementHandoff);
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "rate_limited" });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -381,7 +382,7 @@ describe("EmailSignInForm", () => {
     mocks.createPwaAuthenticationHandoff.mockReturnValueOnce(rejectedHandoff);
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "error", definitivelyRejected: true });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -407,7 +408,7 @@ describe("EmailSignInForm", () => {
       .mockResolvedValueOnce({ status: "sent", challengeExpiresInSeconds: 900 });
     mocks.pollPwaAuthenticationHandoff.mockReturnValueOnce(previousPoll).mockResolvedValue({ pending: true });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -436,7 +437,7 @@ describe("EmailSignInForm", () => {
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "sent", challengeExpiresInSeconds: 900 });
     mocks.pollPwaAuthenticationHandoff.mockReturnValueOnce(acceptedPoll);
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -461,7 +462,7 @@ describe("EmailSignInForm", () => {
     mocks.isPwaDisplayMode.mockReturnValue(true);
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "sent", challengeExpiresInSeconds: 900 });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -495,7 +496,7 @@ describe("EmailSignInForm", () => {
     mocks.readPwaAuthenticationHandoff.mockReturnValue(null);
     mocks.readProvisionalPwaAuthenticationHandoff.mockReturnValue({ handoff: provisionalHandoff, expiresAt });
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
     expect(mocks.pollPwaAuthenticationHandoff).toHaveBeenCalledOnce();
@@ -512,7 +513,7 @@ describe("EmailSignInForm", () => {
     mocks.readPwaAuthenticationHandoff.mockReturnValue(handoff);
     mocks.readPwaAuthenticationHandoffExpiresAt.mockReturnValue(Date.now() - 1);
     mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
 
@@ -524,7 +525,7 @@ describe("EmailSignInForm", () => {
     mocks.isPwaDisplayMode.mockReturnValue(true);
     mocks.readPwaAuthenticationHandoff.mockReturnValue(null);
     mocks.readPwaAuthenticationHandoffExpiresAt.mockReturnValue(null);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm)));
 
@@ -541,7 +542,7 @@ describe("EmailSignInForm", () => {
       returnPath: "https://example.invalid/",
     });
     const navigate = vi.fn();
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { navigate })));
 
@@ -560,7 +561,7 @@ describe("EmailSignInForm", () => {
       mocks.isPwaDisplayMode.mockReturnValue(true);
       mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "sent", challengeExpiresInSeconds: 900 });
       mocks.pollPwaAuthenticationHandoff.mockResolvedValue({ pending: true });
-      const container = document.createElement("div");
+      const container = createConnectedTestContainer();
       root = createRoot(container);
       await act(async () => root?.render(createElement(EmailSignInForm)));
       await act(async () => setInputValue(container.querySelector("#email"), "person@example.test"));
@@ -583,7 +584,7 @@ describe("EmailSignInForm", () => {
   it("passes the invitation return path without carrying the fragment into authentication", async () => {
     mocks.requestEmailSignInLink.mockResolvedValueOnce({ status: "sent" });
     window.history.replaceState(null, "", "/sign-in?auth=required&next=%2Fvaults%2Finvitations%2Fredeem#secret");
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () => root?.render(createElement(EmailSignInForm, { nextPath: "/vaults/invitations/redeem" })));
 
