@@ -101,8 +101,8 @@ describe("Shared Vault owner invitation actions", () => {
     );
   });
 
-  it("removes the stale expired row when the invitation form reissues the same recipient", async () => {
-    const expiredAt = new Date(Date.now() - 1_000).toISOString();
+  it("removes the stale server row when the invitation form reissues the same recipient", async () => {
+    const staleServerExpiry = new Date(Date.now() + 60_000).toISOString();
     const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
       init?.method === "DELETE"
         ? { ok: true, status: 204, headers: new Headers() }
@@ -110,7 +110,7 @@ describe("Shared Vault owner invitation actions", () => {
             ok: true,
             status: 200,
             headers: new Headers(),
-            json: async () => invitationPage([expiredParticipant(expiredAt)]),
+            json: async () => invitationPage([pendingParticipant(staleServerExpiry)]),
           },
     );
     vi.stubGlobal("fetch", fetchMock);
@@ -141,9 +141,13 @@ describe("Shared Vault owner invitation actions", () => {
       ),
     );
     await vi.waitFor(() => expect(findButton(container, "Buat undangan")).toBeDefined());
-    await vi.waitFor(() => expect(findButton(container, "Undang kembali")).toBeDefined());
+    expect(
+      [...container.querySelectorAll<HTMLButtonElement>("button")].some((button) =>
+        button.textContent?.includes("Undang kembali"),
+      ),
+    ).toBe(false);
 
-    await fillAndCreateInvitation(container);
+    await fillAndCreateInvitation(container, "VIEWER@EXAMPLE.TEST");
     await vi.waitFor(() => expect(mocks.createSharedVaultInvitation).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(container.querySelector("output[aria-label='Tautan undangan aman']")).not.toBeNull());
 
@@ -319,12 +323,12 @@ describe("Shared Vault owner invitation actions", () => {
   });
 });
 
-async function fillAndCreateInvitation(container: ParentNode) {
+async function fillAndCreateInvitation(container: ParentNode, email = "viewer@example.test") {
   const emailInput = container.querySelector<HTMLInputElement>('input[type="email"]');
   if (!emailInput) throw new Error("Invitation email input not found");
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    setter?.call(emailInput, "viewer@example.test");
+    setter?.call(emailInput, email);
     emailInput.dispatchEvent(new Event("input", { bubbles: true }));
     emailInput.dispatchEvent(new Event("change", { bubbles: true }));
   });

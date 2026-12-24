@@ -63,14 +63,6 @@ function normalizedInvitationEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function isExpiredInvitation(participant: BrowserVaultParticipant, now: number): boolean {
-  if (participant.kind !== "INVITATION") return false;
-  if (participant.invitationState === "EXPIRED") return true;
-  if (participant.invitationState !== "PENDING" || !participant.expiresAt) return false;
-  const expiry = Date.parse(participant.expiresAt);
-  return Number.isFinite(expiry) && expiry <= now;
-}
-
 export function VaultMembershipDefaults({
   vaultId,
   initial,
@@ -510,7 +502,7 @@ function InvitationPanel({
   );
   const [pendingLinks, setPendingLinks] = useState<Record<string, string>>({});
   const [createdInvitations, setCreatedInvitations] = useState<
-    Array<{ id: string; email: string; expiresAt: string; replacesInvitationId?: string }>
+    Array<{ id: string; email: string; expiresAt: string; replacesInvitationIds?: string[] }>
   >([]);
   const [copiedInvitationId, setCopiedInvitationId] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<"failed" | "unavailable" | null>(null);
@@ -576,15 +568,11 @@ function InvitationPanel({
     return () => window.clearTimeout(timer);
   }, [createdInvitations, latestInvitation, nextInvitationExpiration, onCreated, now, participants]);
   const replacedInvitationIds = new Set(
-    createdInvitations.flatMap(({ replacesInvitationId }) => (replacesInvitationId ? [replacesInvitationId] : [])),
+    createdInvitations.flatMap(({ replacesInvitationIds }) => replacesInvitationIds ?? []),
   );
-  const createdInvitationEmails = new Set(createdInvitations.map(({ email }) => normalizedInvitationEmail(email)));
-  const visibleParticipants = participants.filter((participant) => {
-    if (participant.invitationId && replacedInvitationIds.has(participant.invitationId)) return false;
-    if (participant.invitationId && createdInvitations.some(({ id }) => id === participant.invitationId)) return true;
-    if (!isExpiredInvitation(participant, now)) return true;
-    return !createdInvitationEmails.has(normalizedInvitationEmail(participant.email));
-  });
+  const visibleParticipants = participants.filter(
+    ({ invitationId }) => !invitationId || !replacedInvitationIds.has(invitationId),
+  );
   const invited = [
     ...visibleParticipants,
     ...createdInvitations
@@ -672,13 +660,14 @@ function InvitationPanel({
       ...participants
         .filter(
           (participant) =>
-            isExpiredInvitation(participant, currentTime) &&
-            normalizedInvitationEmail(participant.email) === normalizedEmail &&
-            participant.invitationId !== null,
+            participant.kind === "INVITATION" &&
+            participant.invitationId !== null &&
+            normalizedInvitationEmail(participant.email) === normalizedEmail,
         )
         .flatMap(({ invitationId }) => (invitationId ? [invitationId] : [])),
       ...(replacedInvitationId ? [replacedInvitationId] : []),
     ]);
+    supersededInvitationIds.delete(invitation.id);
     setNow(currentTime);
     const expired = Date.parse(invitation.expiresAt) <= currentTime;
     setPendingLinks((current) => {
@@ -699,7 +688,7 @@ function InvitationPanel({
         id: invitation.id,
         email: invitation.email,
         expiresAt: invitation.expiresAt,
-        ...(replacedInvitationId ? { replacesInvitationId: replacedInvitationId } : {}),
+        ...(supersededInvitationIds.size ? { replacesInvitationIds: [...supersededInvitationIds] } : {}),
       },
     ]);
     setLatestInvitation(
