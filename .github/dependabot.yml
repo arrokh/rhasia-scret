@@ -8,10 +8,32 @@ updates:
       timezone: UTC
     open-pull-requests-limit: 10
     versioning-strategy: increase
+    ignore:
+      # TypeScript 7 is not supported by our current typescript-eslint / Next.js toolchain.
+      # Revisit major upgrades separately after upstream support and full test verification.
+      # https://github.com/typescript-eslint/typescript-eslint/issues/10940
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # jsdom 31.3.0 regresses DOM form behavior (27 unit failures; 31.0.1 passes all 721).
+      # Permit future fixed versions to be evaluated normally.
+      - dependency-name: jsdom
+        versions: ["31.3.0"]
+      # These exact releases exceed the existing vault-route bundle budget in #406.
+      # Keep the budget unchanged; review newer versions in independent PRs.
+      - dependency-name: next-intl
+        versions: ["4.17.4"]
+      - dependency-name: radix-ui
+        versions: ["1.9.1"]
     groups:
       workspace-dependencies:
         patterns:
           - "*"
+        # Isolate compiler, DOM and UI-library upgrades from routine dependency bumps.
+        exclude-patterns:
+          - typescript
+          - jsdom
+          - next-intl
+          - radix-ui
 
   - package-ecosystem: gomod
     directory: /apps/api
