@@ -4,6 +4,7 @@ import { act, createElement, StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createConnectedTestContainer } from "@/tests/connected-test-container";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -32,7 +33,15 @@ const cryptoMocks = vi.hoisted(() => ({
 }));
 const navigationMocks = vi.hoisted(() => ({ refresh: vi.fn(), replace: vi.fn() }));
 
-vi.mock("@/modules/crypto", () => cryptoMocks);
+vi.mock("@/modules/crypto", async () => ({
+  ...cryptoMocks,
+  ...(await vi.importActual<typeof import("@/modules/crypto/presentation/use-generated-vault-unlock-secret")>(
+    "@/modules/crypto/presentation/use-generated-vault-unlock-secret",
+  )),
+}));
+vi.mock("@/modules/crypto/presentation/generate-vault-unlock-secret", () => ({
+  generateVaultUnlockSecret: cryptoMocks.generateVaultUnlockSecret,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => navigationMocks }));
 
 import { PersonalVaultSetupForm } from "@/modules/vault-management/presentation/personal-vault-setup-form";
@@ -47,10 +56,10 @@ describe("PersonalVaultSetupForm", () => {
   it("does not render a random Vault Unlock Secret until the client has hydrated", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
     cryptoMocks.generateVaultUnlockSecret
-      .mockReturnValueOnce("picnic trophy sheriff coin wire ocean")
-      .mockReturnValueOnce("canvas rabbit antenna volcano winter velvet");
+      .mockResolvedValueOnce("picnic trophy sheriff coin wire ocean")
+      .mockResolvedValueOnce("canvas rabbit antenna volcano winter velvet");
     const recoverableErrors: unknown[] = [];
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     const form = createElement(
       StrictMode,
       null,
@@ -83,14 +92,52 @@ describe("PersonalVaultSetupForm", () => {
     await act(async () => root?.unmount());
   });
 
+  it("does not overwrite a custom passphrase when deferred generation completes", async () => {
+    let resolveGeneration: (value: string) => void = () => undefined;
+    cryptoMocks.generateVaultUnlockSecret.mockReset();
+    cryptoMocks.generateVaultUnlockSecret.mockReturnValue(
+      new Promise<string>((resolve) => {
+        resolveGeneration = resolve;
+      }),
+    );
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(TestQueryProvider, null, createElement(PersonalVaultSetupForm))));
+    await act(async () => container.querySelector<HTMLButtonElement>("#custom-secret")?.click());
+    const customSecret = container.querySelector<HTMLInputElement>("#custom-unlock-secret");
+    await act(async () => setInputValue(customSecret, "synthetic custom passphrase"));
+    await act(async () => resolveGeneration("canvas rabbit antenna volcano winter velvet"));
+    expect(customSecret?.value).toBe("synthetic custom passphrase");
+    expect(container.querySelector("output")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("allows retrying a failed deferred passphrase generation without submitting empty material", async () => {
+    cryptoMocks.generateVaultUnlockSecret.mockReset();
+    cryptoMocks.generateVaultUnlockSecret
+      .mockRejectedValueOnce(new Error("synthetic load failure"))
+      .mockResolvedValueOnce("canvas rabbit antenna volcano winter velvet");
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    await act(async () => root.render(createElement(TestQueryProvider, null, createElement(PersonalVaultSetupForm))));
+    expect(container.querySelector("output")?.textContent).toContain("Passphrase tidak dapat dibuat");
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    const regenerate = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) =>
+      button.textContent?.includes("Buat passphrase lain"),
+    );
+    await act(async () => regenerate?.click());
+    expect(container.querySelector("output")?.textContent).toBe("canvas rabbit antenna volcano winter velvet");
+    await act(async () => root.unmount());
+  });
+
   it("lets the user choose and submit their own Passphrase Brankas", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
-    cryptoMocks.generateVaultUnlockSecret.mockReturnValue("picnic trophy sheriff coin wire ocean");
+    cryptoMocks.generateVaultUnlockSecret.mockResolvedValue("picnic trophy sheriff coin wire ocean");
     cryptoMocks.initializePersonalVaultInBrowser.mockReset();
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -170,11 +217,11 @@ describe("PersonalVaultSetupForm", () => {
 
   it("exposes only a fixed authentication category when server initialization is rejected", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
-    cryptoMocks.generateVaultUnlockSecret.mockReturnValue("synthetic setup passphrase");
+    cryptoMocks.generateVaultUnlockSecret.mockResolvedValue("synthetic setup passphrase");
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -201,11 +248,11 @@ describe("PersonalVaultSetupForm", () => {
 
   it("distinguishes client cryptography failure without retaining the thrown message", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
-    cryptoMocks.generateVaultUnlockSecret.mockReturnValue("synthetic setup passphrase");
+    cryptoMocks.generateVaultUnlockSecret.mockResolvedValue("synthetic setup passphrase");
     cryptoMocks.initializePersonalVaultInBrowser.mockRejectedValue(new Error("synthetic client diagnostic"));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -232,12 +279,12 @@ describe("PersonalVaultSetupForm", () => {
 
   it("refreshes the current invitation route after setup without adding a URL fragment", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
-    cryptoMocks.generateVaultUnlockSecret.mockReturnValue("picnic trophy sheriff coin wire ocean");
+    cryptoMocks.generateVaultUnlockSecret.mockResolvedValue("picnic trophy sheriff coin wire ocean");
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState(null, "", "/vaults/invitations/redeem");
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -264,11 +311,11 @@ describe("PersonalVaultSetupForm", () => {
 
   it("lets TanStack Form explain missing confirmation or acknowledgement instead of silently disabling submit", async () => {
     cryptoMocks.generateVaultUnlockSecret.mockReset();
-    cryptoMocks.generateVaultUnlockSecret.mockReturnValue("picnic trophy sheriff coin wire ocean");
+    cryptoMocks.generateVaultUnlockSecret.mockResolvedValue("picnic trophy sheriff coin wire ocean");
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {

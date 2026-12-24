@@ -79,7 +79,7 @@ export {
   recoverUserRootKeyWithRememberedBrowser,
   supportsLocalVerification,
 } from "./infrastructure/browser-local-verification";
-export { generateVaultUnlockSecret } from "./presentation/generate-vault-unlock-secret";
+export { useGeneratedVaultUnlockSecret } from "./presentation/use-generated-vault-unlock-secret";
 export { PasskeyRecoveryEnrollment } from "./presentation/passkey-recovery-enrollment";
 export { PasskeyRecoveryReset } from "./presentation/passkey-recovery-reset";
 export { RememberedBrowserEnrollment } from "./presentation/remembered-browser-enrollment";
