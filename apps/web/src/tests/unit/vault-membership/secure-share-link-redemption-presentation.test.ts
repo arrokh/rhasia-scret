@@ -116,6 +116,8 @@ describe("Secure Share Link redemption presentation", () => {
     );
     await act(async () => redeemButton?.click());
 
+    expect(container.textContent).toContain("Undangan diterima. Membuka brankas Anda…");
+    expect(container.textContent).not.toContain("Undangan sebelumnya telah diterima");
     expect(container.textContent).not.toContain("Tautan undangan tidak lengkap.");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
@@ -315,7 +317,8 @@ describe("Secure Share Link redemption presentation", () => {
     expect(checkButton).toBeDefined();
     await act(async () => checkButton?.click());
     await vi.waitFor(() => expect(mocks.checkSecureShareLinkMembership).toHaveBeenCalledTimes(2));
-    expect(container.textContent).toContain("Undangan sebelumnya telah diterima");
+    expect(container.textContent).toContain("Undangan diterima. Membuka brankas Anda…");
+    expect(container.textContent).not.toContain("Undangan sebelumnya telah diterima");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -396,9 +399,61 @@ describe("Secure Share Link redemption presentation", () => {
     await act(async () => redeemButton?.click());
     await vi.waitFor(() => expect(container.textContent).toContain("Undangan tidak dapat disiapkan."));
     expect(container.textContent).toContain("Biarkan halaman ini terbuka dan coba lagi saat siap.");
+    expect(container.textContent).not.toContain("Pemeriksaan terbaru belum menemukan akses");
     expect(container.textContent).not.toContain("Undangan tidak dapat digunakan.");
     expect(mocks.checkSecureShareLinkMembership).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("Undangan sebelumnya telah diterima");
+  });
+
+  it("does not claim access was checked after a later local retry failure", async () => {
+    mocks.redeemSecureShareLink
+      .mockRejectedValueOnce(new SecureShareLinkRedemptionError("redemption", "uncertain", "vault-known-from-link"))
+      .mockRejectedValueOnce(
+        new SecureShareLinkRedemptionError(
+          "local_processing",
+          "unavailable",
+          "vault-known-from-link",
+          undefined,
+          "local_processing",
+        ),
+      );
+    mocks.checkSecureShareLinkMembership.mockResolvedValueOnce(false);
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    window.history.replaceState(null, "", "/vaults/invitations/redeem#synthetic-secure-share-link-secret-00000000");
+    await act(async () =>
+      root?.render(
+        createElement(
+          TestIntlProvider,
+          { locale: "id", messages: idMessages },
+          createElement(
+            SecureShareLinkSecretProvider,
+            null,
+            createElement(SecureShareLinkRedemption, {
+              profileId: "profile-1",
+              userEncryptionPublicKey: { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) },
+            }),
+          ),
+        ),
+      ),
+    );
+
+    const button = () =>
+      [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+        (candidate) =>
+          candidate.textContent?.includes("Coba lagi") || candidate.textContent?.includes("Terima undangan"),
+      );
+    await act(async () => button()?.click());
+    await vi.waitFor(() => expect(mocks.checkSecureShareLinkMembership).toHaveBeenCalledOnce());
+    expect(container.textContent).toContain("Pemeriksaan terbaru belum menemukan akses");
+
+    await act(async () => button()?.click());
+    await vi.waitFor(() => expect(mocks.redeemSecureShareLink).toHaveBeenCalledTimes(2));
+    expect(container.textContent).toContain("Undangan tidak dapat disiapkan.");
+    expect(container.textContent).not.toContain("Pemeriksaan terbaru belum menemukan akses");
+    expect(mocks.checkSecureShareLinkMembership).toHaveBeenCalledOnce();
   });
 
   it("reconciles exact Vault access after an unavailable retry follows an uncertain redemption", async () => {
@@ -446,7 +501,8 @@ describe("Secure Share Link redemption presentation", () => {
     expect(mocks.redeemSecureShareLink).toHaveBeenCalledTimes(2);
     expect(mocks.checkSecureShareLinkMembership).toHaveBeenNthCalledWith(1, "vault-redeemed-during-retry");
     expect(mocks.checkSecureShareLinkMembership).toHaveBeenNthCalledWith(2, "vault-redeemed-during-retry");
-    expect(container.textContent).toContain("Undangan sebelumnya telah diterima");
+    expect(container.textContent).toContain("Undangan diterima. Membuka brankas Anda…");
+    expect(container.textContent).not.toContain("Undangan sebelumnya telah diterima");
   });
 
   it("guides the recipient to the owner when a definitively unavailable link grants no access", async () => {
@@ -540,7 +596,8 @@ describe("Secure Share Link redemption presentation", () => {
       profileId: "profile-1",
       publicKey,
     });
-    expect(container.textContent).toContain("Undangan sebelumnya telah diterima");
+    expect(container.textContent).toContain("Undangan diterima. Membuka brankas Anda…");
+    expect(container.textContent).not.toContain("Undangan sebelumnya telah diterima");
   });
 
   it("retains the exact Vault across a transient retry-lookup failure", async () => {

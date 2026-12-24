@@ -1521,6 +1521,7 @@
       "checking": "Checking access…",
       "retry": "Try again",
       "reference": "Reference: {reference}",
+      "acceptedOpening": "Invitation accepted. Opening your vaults…",
       "previousAccepted": "The previous invitation was accepted. This new invitation is still available above.",
       "identityChanged": "Your encryption identity changed. Your workspace was refreshed; try accepting the invitation again."
     }

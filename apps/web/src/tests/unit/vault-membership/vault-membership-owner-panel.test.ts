@@ -101,6 +101,63 @@ describe("Shared Vault owner invitation actions", () => {
     );
   });
 
+  it("removes the stale expired row when the invitation form reissues the same recipient", async () => {
+    const expiredAt = new Date(Date.now() - 1_000).toISOString();
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? { ok: true, status: 204, headers: new Headers() }
+        : {
+            ok: true,
+            status: 200,
+            headers: new Headers(),
+            json: async () => invitationPage([expiredParticipant(expiredAt)]),
+          },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    mocks.createSharedVaultInvitation.mockResolvedValueOnce({
+      id: "invitation-reissued-from-form",
+      secret: "synthetic-reissued-from-form-link-secret",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () =>
+      root?.render(
+        createElement(
+          TestIntlProvider,
+          { locale: "id", messages: idMessages },
+          createElement(
+            TestQueryProvider,
+            null,
+            createElement(VaultMembershipOwnerPanel, {
+              vault: { id: "vault-1", key: new Uint8Array(32), keyVersion: 1 },
+              active: true,
+              onAudit: vi.fn(),
+            }),
+          ),
+        ),
+      ),
+    );
+    await vi.waitFor(() => expect(findButton(container, "Buat undangan")).toBeDefined());
+    await vi.waitFor(() => expect(findButton(container, "Undang kembali")).toBeDefined());
+
+    await fillAndCreateInvitation(container);
+    await vi.waitFor(() => expect(mocks.createSharedVaultInvitation).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(container.querySelector("output[aria-label='Tautan undangan aman']")).not.toBeNull());
+
+    const invitationRows = container.querySelectorAll<HTMLLIElement>("ul.list-none > li");
+    expect(invitationRows).toHaveLength(1);
+    expect(invitationRows[0]?.textContent).toContain("viewer@example.test");
+    expect(invitationRows[0]?.textContent).not.toContain("Kedaluwarsa");
+    expect(
+      [...container.querySelectorAll<HTMLButtonElement>("button")].some((button) =>
+        button.textContent?.includes("Undang kembali"),
+      ),
+    ).toBe(false);
+  });
+
   it("expires local invitation state and reissues only the newest link", async () => {
     vi.useFakeTimers();
     const writeTextSpy = vi.spyOn(browserClipboard, "writeText").mockResolvedValue(undefined);

@@ -1521,6 +1521,7 @@
       "checking": "Memeriksa akses…",
       "retry": "Coba lagi",
       "reference": "Referensi: {reference}",
+      "acceptedOpening": "Undangan diterima. Membuka brankas Anda…",
       "previousAccepted": "Undangan sebelumnya telah diterima. Undangan baru ini masih tersedia di atas.",
       "identityChanged": "Identitas enkripsi Anda berubah. Ruang kerja telah dimuat ulang; coba terima undangan lagi."
     }

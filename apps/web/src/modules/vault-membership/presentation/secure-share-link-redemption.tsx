@@ -25,6 +25,7 @@ type RedemptionStatus =
   | "error"
   | "unavailable"
   | "retryable"
+  | "access-not-confirmed"
   | "connectivity"
   | "throttled"
   | "service"
@@ -64,7 +65,7 @@ export function SecureShareLinkRedemption({
   async function reconcileAccess(
     vaultId: string,
     attemptedSecret: string,
-    ifAccessMissing: "retryable" | "unavailable" = "retryable",
+    ifAccessMissing: "access-not-confirmed" | "unavailable" = "access-not-confirmed",
   ) {
     setStatusSecret(attemptedSecret);
     setStatus("checking");
@@ -143,7 +144,7 @@ export function SecureShareLinkRedemption({
         await reconcileAccess(
           error.vaultId,
           redeemingSecret,
-          error.outcome === "unavailable" ? "unavailable" : "retryable",
+          error.outcome === "unavailable" ? "unavailable" : "access-not-confirmed",
         );
         return;
       }
@@ -171,6 +172,7 @@ export function SecureShareLinkRedemption({
   const isBusy = visibleStatus === "redeeming" || visibleStatus === "checking";
   const isRetryable =
     visibleStatus === "retryable" ||
+    visibleStatus === "access-not-confirmed" ||
     visibleStatus === "connectivity" ||
     visibleStatus === "throttled" ||
     visibleStatus === "service";
@@ -224,14 +226,14 @@ export function SecureShareLinkRedemption({
       </Button>
       {visibleStatus === "accepted" && (
         <StatusBanner tone="success" role="status">
-          {t("previousAccepted")}
+          {secret && statusSecret !== secret ? t("previousAccepted") : t("acceptedOpening")}
         </StatusBanner>
       )}
       {isRetryable && secret && (
         <>
           <StatusBanner tone="warning" role="status">
-            <p>{knownVaultId && visibleStatus === "retryable" ? t("accessNotConfirmed") : retryMessage}</p>
-            <p className="mt-1">{knownVaultId && visibleStatus === "retryable" ? t("retryHelp") : retryGuidance}</p>
+            <p>{visibleStatus === "access-not-confirmed" ? t("accessNotConfirmed") : retryMessage}</p>
+            <p className="mt-1">{visibleStatus === "access-not-confirmed" ? t("retryHelp") : retryGuidance}</p>
             {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
           </StatusBanner>
         </>
