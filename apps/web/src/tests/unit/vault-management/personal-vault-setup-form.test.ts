@@ -4,6 +4,7 @@ import { act, createElement, StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createConnectedTestContainer } from "@/tests/connected-test-container";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -50,7 +51,7 @@ describe("PersonalVaultSetupForm", () => {
       .mockReturnValueOnce("picnic trophy sheriff coin wire ocean")
       .mockReturnValueOnce("canvas rabbit antenna volcano winter velvet");
     const recoverableErrors: unknown[] = [];
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     const form = createElement(
       StrictMode,
       null,
@@ -90,7 +91,7 @@ describe("PersonalVaultSetupForm", () => {
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -174,7 +175,7 @@ describe("PersonalVaultSetupForm", () => {
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -205,7 +206,7 @@ describe("PersonalVaultSetupForm", () => {
     cryptoMocks.initializePersonalVaultInBrowser.mockRejectedValue(new Error("synthetic client diagnostic"));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -237,7 +238,7 @@ describe("PersonalVaultSetupForm", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState(null, "", "/vaults/invitations/redeem");
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
@@ -268,7 +269,7 @@ describe("PersonalVaultSetupForm", () => {
     cryptoMocks.initializePersonalVaultInBrowser.mockResolvedValue(initializationMaterial());
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     let root: Root | undefined;
 
     await act(async () => {
