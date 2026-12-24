@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useForm } from "@tanstack/react-form";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   clearPersonalVaultInitializationMaterial,
-  generateVaultUnlockSecret,
+  useGeneratedVaultUnlockSecret,
   initializePersonalVaultInBrowser,
   validateNewVaultUnlockSecret,
 } from "@/modules/crypto";
@@ -39,7 +39,7 @@ type SetupFailureStage = "client_crypto" | "request" | "post_initialization";
 export function PersonalVaultSetupForm() {
   const t = useTranslations("VaultManagement.setup");
   const router = useRouter();
-  const generatedSecret = useRef<string | null>(null);
+  const { secret: generatedSecret, generationFailed, regenerate } = useGeneratedVaultUnlockSecret();
   const [secretVisible, setSecretVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
   const [status, setStatus] = useState<SetupStatus>("idle");
@@ -85,13 +85,13 @@ export function PersonalVaultSetupForm() {
   });
 
   useEffect(() => {
-    generatedSecret.current ??= generateVaultUnlockSecret();
-    form.setFieldValue("secret", generatedSecret.current);
-  }, [form]);
+    // A late wordlist load must never overwrite the user's custom passphrase.
+    if (form.state.values.secretMode === "generated") form.setFieldValue("secret", generatedSecret);
+  }, [form, generatedSecret]);
 
   function selectSecretMode(mode: SecretMode) {
     form.setFieldValue("secretMode", mode);
-    form.setFieldValue("secret", mode === "generated" ? (generatedSecret.current ?? "") : "");
+    form.setFieldValue("secret", mode === "generated" ? generatedSecret : "");
     form.setFieldValue("confirmation", "");
     setSecretVisible(false);
     setConfirmationVisible(false);
@@ -100,9 +100,8 @@ export function PersonalVaultSetupForm() {
   }
 
   function regenerateSecret() {
-    const nextSecret = generateVaultUnlockSecret();
-    generatedSecret.current = nextSecret;
-    form.setFieldValue("secret", nextSecret);
+    regenerate();
+    form.setFieldValue("secret", "");
     form.setFieldValue("confirmation", "");
     setStatus("idle");
     setInitializationFailureCategory(null);
@@ -172,12 +171,12 @@ export function PersonalVaultSetupForm() {
                       className="rounded-md border border-warning/20 bg-card p-3 text-center font-mono text-sm leading-6 font-bold text-foreground break-words"
                       aria-label={t("vaultPassphrase")}
                     >
-                      {secretField.state.value || t("generating")}
+                      {secretField.state.value || t(generationFailed ? "generationFailed" : "generating")}
                     </output>
                     <Button
                       variant="outline"
                       type="button"
-                      disabled={!secretField.state.value}
+                      disabled={!secretField.state.value && !generationFailed}
                       onClick={regenerateSecret}
                     >
                       <RefreshCw aria-hidden="true" />

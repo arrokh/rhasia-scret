@@ -8,7 +8,7 @@ import { createConnectedTestContainer } from "@/tests/connected-test-container";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
-  generateVaultUnlockSecret: vi.fn(() => "alpha bravo charlie delta echo foxtrot"),
+  generateVaultUnlockSecret: vi.fn(async () => "alpha bravo charlie delta echo foxtrot"),
   routerReplace: vi.fn(),
   authenticatePasskey: vi.fn(async () => ({ response: { id: "credential-response" }, prfOutput: Uint8Array.of(3, 4) })),
   evaluatePasskeyPrf: vi.fn(async () => Uint8Array.of(3, 4)),

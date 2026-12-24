@@ -508,9 +508,9 @@ describe("PersonalVaultAccounts", () => {
       (link) => link.getAttribute("aria-label") === "Buka detail Brankas untuk Example, personal@example.test",
     );
     expect(personalVaultLink?.pathname).toBe("/vaults/manage/personal");
-    await act(async () =>
-      personalVaultMenuTrigger?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })),
-    );
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(personalVaultMenuTrigger?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => vi.waitFor(() => expect(document.activeElement).toBe(personalVaultMenuTrigger)));
     const sharedVaultMenuTrigger = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Kelola work@example.test"]',
     );
@@ -521,15 +521,20 @@ describe("PersonalVaultAccounts", () => {
       (link) => link.getAttribute("aria-label") === "Buka detail Brankas untuk Work, work@example.test",
     );
     expect(sharedVaultLink?.pathname).toBe("/vaults/manage/shared-1");
-    await act(async () =>
-      sharedVaultMenuTrigger?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })),
-    );
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(sharedVaultMenuTrigger?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => vi.waitFor(() => expect(document.activeElement).toBe(sharedVaultMenuTrigger)));
     const filterMenu = container.querySelector<HTMLButtonElement>('[data-slot="account-directory-filter-menu"]');
     expect(actionBar?.querySelector('[data-slot="account-directory-filter-menu"]')).toBeNull();
-    await act(async () => filterMenu?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    await act(async () => {
+      filterMenu?.focus();
+      filterMenu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(filterMenu?.getAttribute("aria-expanded")).toBe("true");
     const issuerFilter = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
       (item) => item.textContent?.trim() === "Example",
     );
+    expect(issuerFilter).toBeDefined();
     await act(async () => issuerFilter?.click());
     expect(container.querySelectorAll('[data-slot="account-directory-list"] > li')).toHaveLength(1);
     expect(filterMenu?.getAttribute("data-active")).toBe("true");
