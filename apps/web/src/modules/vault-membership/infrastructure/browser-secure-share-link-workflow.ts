@@ -1,7 +1,7 @@
 "use client";
 
 import type { PortableJsonWebKey } from "@rhasia-scret/client-vault-core";
-import { browserAuthenticatedTransport } from "@/shared/infrastructure/browser-api-client";
+import { BrowserApiError, browserAuthenticatedTransport } from "@/shared/infrastructure/browser-api-client";
 import { redeemSecureShareLinkMaterial } from "./browser-secure-share-link-redemption";
 import { redeemSecureShareLink as redeemWorkflow, SecureShareLinkHttpTransport } from "@rhasia-scret/client-vault-core";
 
@@ -28,5 +28,5 @@ export async function checkSecureShareLinkMembership(vaultId: string): Promise<b
   });
   if (response.status === 200) return true;
   if (response.status === 404) return false;
-  throw new Error("Could not verify Shared Vault access.");
+  throw new BrowserApiError("Could not verify Shared Vault access.", response.status);
 }

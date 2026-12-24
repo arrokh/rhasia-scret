@@ -1503,7 +1503,7 @@
       "redeem": "Accept invitation",
       "error": "The invitation cannot be used. The link may already have been used or may belong to another account.",
       "errorHelp": "Make sure you are signed in with the exact verified email intended for this link and open the owner's latest link. If it expired or was already used, ask the owner to send a replacement.",
-      "temporaryError": "A temporary service problem interrupted the request. You can try this invitation again; a new one is not needed.",
+      "temporaryError": "The invitation could not be prepared. You can retry it here; a new invitation is not needed.",
       "temporaryHelp": "Keep this page open and retry when you are ready.",
       "networkError": "The network connection interrupted the request.",
       "throttledError": "The service is limiting requests for a short time.",

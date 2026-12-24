@@ -6,6 +6,15 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/infrastructure/browser-api-client", () => ({
   browserAuthenticatedTransport: { request: mocks.request },
+  BrowserApiError: class BrowserApiError extends Error {
+    public constructor(
+      message: string,
+      public readonly status: number,
+    ) {
+      super(message);
+      this.name = "BrowserApiError";
+    }
+  },
 }));
 vi.mock("@/modules/vault-membership/infrastructure/browser-secure-share-link-redemption", () => ({
   redeemSecureShareLinkMaterial: mocks.redeemSecureShareLinkMaterial,
@@ -36,6 +45,18 @@ describe("Secure Share Link browser workflow", () => {
       cache: "no-store",
     });
   });
+
+  it.each([401, 403])(
+    "preserves bounded authentication status %i for exact-Vault membership checks",
+    async (status) => {
+      mocks.request.mockResolvedValueOnce(response(status, { error: "synthetic_auth_error" }));
+
+      await expect(checkSecureShareLinkMembership("vault-1")).rejects.toMatchObject({
+        name: "BrowserApiError",
+        status,
+      });
+    },
+  );
 
   it("uses a verifier for lookup and sends only the recipient-wrapped Vault Encryption Key", async () => {
     const encryptedPackage = new Uint8Array(13).fill(2);

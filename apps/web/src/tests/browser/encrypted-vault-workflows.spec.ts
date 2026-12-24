@@ -1549,9 +1549,20 @@ async function openInvitationLink(
 ): Promise<void> {
   try {
     await page.goto(invitation, options);
+    await expect.poll(() => isPageFragmentCleared(page), { timeout: 10_000 }).toBe(true);
   } catch {
-    throw new Error("Could not open the synthetic invitation link.");
+    await clearInvitationFragment(page);
+    throw new Error("Could not safely open the synthetic invitation link.");
   }
+}
+
+async function clearInvitationFragment(page: Page): Promise<void> {
+  await page
+    .evaluate(() => {
+      if (window.location.hash)
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    })
+    .catch(() => undefined);
 }
 
 async function expectCurrentInvitationInvalidated(page: Page): Promise<void> {

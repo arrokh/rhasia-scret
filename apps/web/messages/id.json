@@ -1503,7 +1503,7 @@
       "redeem": "Terima undangan",
       "error": "Undangan tidak dapat digunakan. Tautan mungkin sudah pernah digunakan atau bukan untuk akun ini.",
       "errorHelp": "Pastikan Anda masuk dengan email terverifikasi yang tepat untuk tautan ini dan membuka tautan terbaru dari pemilik. Jika tautan kedaluwarsa atau telah digunakan, minta pemilik mengirim pengganti.",
-      "temporaryError": "Gangguan layanan sementara menghentikan permintaan. Anda dapat mencoba undangan ini lagi; tidak perlu undangan baru.",
+      "temporaryError": "Undangan tidak dapat disiapkan. Anda dapat mencoba kembali di sini; tidak perlu undangan baru.",
       "temporaryHelp": "Biarkan halaman ini terbuka dan coba lagi saat siap.",
       "networkError": "Gangguan jaringan menghentikan permintaan.",
       "throttledError": "Layanan membatasi permintaan untuk sementara.",

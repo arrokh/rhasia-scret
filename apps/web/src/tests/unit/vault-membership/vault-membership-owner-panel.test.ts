@@ -41,6 +41,66 @@ afterEach(async () => {
 });
 
 describe("Shared Vault owner invitation actions", () => {
+  it("can reissue a server-loaded invitation after local expiry while refreshed server state remains pending", async () => {
+    vi.useFakeTimers();
+    const expiresAt = new Date(Date.now() + 1_000).toISOString();
+    mocks.createSharedVaultInvitation.mockResolvedValueOnce({
+      id: "invitation-reissued",
+      secret: "synthetic-reissued-link-secret",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const fetchMock = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      json: async () => invitationPage([pendingParticipant(expiresAt)]),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () =>
+      root?.render(
+        createElement(
+          TestIntlProvider,
+          { locale: "id", messages: idMessages },
+          createElement(
+            TestQueryProvider,
+            null,
+            createElement(VaultMembershipOwnerPanel, {
+              vault: { id: "vault-1", key: new Uint8Array(32), keyVersion: 1 },
+              active: true,
+              onAudit: vi.fn(),
+            }),
+          ),
+        ),
+      ),
+    );
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(container.textContent).not.toContain("Undang kembali");
+    const fetchCountBeforeExpiry = fetchMock.mock.calls.length;
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_001);
+    });
+
+    await vi.waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(fetchCountBeforeExpiry));
+    expect(container.textContent).toContain("Kedaluwarsa");
+    const reinviteButton = findButton(container, "Undang kembali");
+    expect(reinviteButton).toBeDefined();
+
+    await act(async () => reinviteButton.click());
+
+    expect(mocks.createSharedVaultInvitation).toHaveBeenCalledOnce();
+    expect(mocks.createSharedVaultInvitation).toHaveBeenCalledWith(
+      "vault-1",
+      "viewer@example.test",
+      expect.any(Uint8Array),
+      1,
+    );
+  });
+
   it("expires local invitation state and reissues only the newest link", async () => {
     vi.useFakeTimers();
     const writeTextSpy = vi.spyOn(browserClipboard, "writeText").mockResolvedValue(undefined);
@@ -220,6 +280,22 @@ function findButton(container: ParentNode, name: string): HTMLButtonElement {
   );
   if (!button) throw new Error(`Button not found: ${name}`);
   return button;
+}
+
+function pendingParticipant(expiresAt: string): BrowserVaultParticipantPage["participants"][number] {
+  return {
+    key: "invitation:invitation-loaded",
+    email: "viewer@example.test",
+    kind: "INVITATION",
+    userId: null,
+    invitationId: "invitation-loaded",
+    invitationState: "PENDING",
+    invitedAt: new Date(Date.parse(expiresAt) - 7 * 24 * 60 * 60 * 1_000).toISOString(),
+    expiresAt,
+    permissionOverrides: null,
+    effectiveAccountPermissions: null,
+    permissionsRevision: null,
+  };
 }
 
 function expiredParticipant(expiresAt: string): BrowserVaultParticipantPage["participants"][number] {

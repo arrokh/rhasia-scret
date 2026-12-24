@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { captureAnalyticsEvent } from "@/shared/infrastructure/browser-analytics";
+import { BrowserApiError } from "@/shared/infrastructure/browser-api-client";
 import { ANALYTICS_EVENTS } from "@/shared/infrastructure/browser-analytics-config";
 import { KeyRound, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ type RedemptionStatus =
   | "checking"
   | "accepted"
   | "error"
+  | "unavailable"
   | "retryable"
   | "connectivity"
   | "throttled"
@@ -59,13 +61,21 @@ export function SecureShareLinkRedemption({
     window.location.replace(new URL("/vaults", window.location.origin).toString());
   }
 
-  async function reconcileAccess(vaultId: string, attemptedSecret: string) {
+  async function reconcileAccess(
+    vaultId: string,
+    attemptedSecret: string,
+    ifAccessMissing: "retryable" | "unavailable" = "retryable",
+  ) {
     setStatusSecret(attemptedSecret);
     setStatus("checking");
     let accessConfirmed: boolean;
     try {
       accessConfirmed = await checkSecureShareLinkMembership(vaultId);
-    } catch {
+    } catch (error) {
+      if (error instanceof BrowserApiError && (error.status === 401 || error.status === 403)) {
+        setStatus("session");
+        return;
+      }
       setStatus("uncertain");
       return;
     }
@@ -73,7 +83,7 @@ export function SecureShareLinkRedemption({
       finishAcceptance(attemptedSecret);
       return;
     }
-    setStatus("retryable");
+    setStatus(ifAccessMissing);
   }
 
   async function checkVaultAccess() {
@@ -93,7 +103,7 @@ export function SecureShareLinkRedemption({
     if (inFlightSecret.current || !redeemingSecret || !userEncryptionPublicKey) return;
     const previouslyKnownVaultId = statusSecret === redeemingSecret ? knownVaultId : null;
     inFlightSecret.current = redeemingSecret;
-    setKnownVaultId(null);
+    setKnownVaultId(previouslyKnownVaultId);
     setReferenceId(undefined);
     setStatusSecret(redeemingSecret);
     setStatus("redeeming");
@@ -108,7 +118,7 @@ export function SecureShareLinkRedemption({
       setReferenceId(error.requestId);
       if (previouslyKnownVaultId && error.stage === "lookup" && error.outcome === "unavailable") {
         setKnownVaultId(previouslyKnownVaultId);
-        await reconcileAccess(previouslyKnownVaultId, redeemingSecret);
+        await reconcileAccess(previouslyKnownVaultId, redeemingSecret, "unavailable");
         return;
       }
       if (error.outcome === "identity_stale" && onIdentityStale) {
@@ -130,10 +140,18 @@ export function SecureShareLinkRedemption({
           error.category === "service")
       ) {
         setKnownVaultId(error.vaultId);
-        await reconcileAccess(error.vaultId, redeemingSecret);
+        await reconcileAccess(
+          error.vaultId,
+          redeemingSecret,
+          error.outcome === "unavailable" ? "unavailable" : "retryable",
+        );
         return;
       }
       setStatusSecret(redeemingSecret);
+      if (error.category === "local_processing") {
+        setStatus("retryable");
+        return;
+      }
       const retryStatus =
         error.category === "connectivity"
           ? "connectivity"
@@ -192,7 +210,13 @@ export function SecureShareLinkRedemption({
       <Button
         type="button"
         onClick={() => void redeem()}
-        disabled={!secret || !userEncryptionPublicKey || isBusy || visibleStatus === "uncertain"}
+        disabled={
+          !secret ||
+          !userEncryptionPublicKey ||
+          isBusy ||
+          visibleStatus === "uncertain" ||
+          visibleStatus === "unavailable"
+        }
         aria-busy={isBusy}
       >
         {visibleStatus === "redeeming" && <LoaderCircle className="animate-spin" />}
@@ -206,8 +230,8 @@ export function SecureShareLinkRedemption({
       {isRetryable && secret && (
         <>
           <StatusBanner tone="warning" role="status">
-            <p>{knownVaultId ? t("accessNotConfirmed") : retryMessage}</p>
-            <p className="mt-1">{knownVaultId ? t("retryHelp") : retryGuidance}</p>
+            <p>{knownVaultId && visibleStatus === "retryable" ? t("accessNotConfirmed") : retryMessage}</p>
+            <p className="mt-1">{knownVaultId && visibleStatus === "retryable" ? t("retryHelp") : retryGuidance}</p>
             {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
           </StatusBanner>
         </>
@@ -236,32 +260,36 @@ export function SecureShareLinkRedemption({
           )}
         </>
       )}
-      {(visibleStatus === "error" || visibleStatus === "session" || visibleStatus === "identity-stale") && secret && (
-        <>
-          <StatusBanner tone="danger" role="alert">
-            {visibleStatus === "identity-stale" ? (
-              t("identityChanged")
-            ) : visibleStatus === "session" ? (
-              <>
-                <p>{t("sessionError")}</p>
-                <p className="mt-1">{t("sessionHelp")}</p>
-                {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
-              </>
-            ) : (
-              <>
-                <p>{t("error")}</p>
-                <p className="mt-1">{t("errorHelp")}</p>
-                {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
-              </>
+      {(visibleStatus === "error" ||
+        visibleStatus === "unavailable" ||
+        visibleStatus === "session" ||
+        visibleStatus === "identity-stale") &&
+        secret && (
+          <>
+            <StatusBanner tone="danger" role="alert">
+              {visibleStatus === "identity-stale" ? (
+                t("identityChanged")
+              ) : visibleStatus === "session" ? (
+                <>
+                  <p>{t("sessionError")}</p>
+                  <p className="mt-1">{t("sessionHelp")}</p>
+                  {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
+                </>
+              ) : (
+                <>
+                  <p>{t("error")}</p>
+                  <p className="mt-1">{t("errorHelp")}</p>
+                  {referenceId && <p className="mt-1">{t("reference", { reference: referenceId })}</p>}
+                </>
+              )}
+            </StatusBanner>
+            {visibleStatus === "error" && !knownVaultId && (
+              <Button variant="outline" asChild>
+                <Link href="/vaults">{t("checkMyVaults")}</Link>
+              </Button>
             )}
-          </StatusBanner>
-          {visibleStatus === "error" && !knownVaultId && (
-            <Button variant="outline" asChild>
-              <Link href="/vaults">{t("checkMyVaults")}</Link>
-            </Button>
-          )}
-        </>
-      )}
+          </>
+        )}
     </div>
   );
 }
