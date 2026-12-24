@@ -4,6 +4,7 @@ import { act, createElement, StrictMode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createConnectedTestContainer } from "@/tests/connected-test-container";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mocks = vi.hoisted(() => ({
@@ -92,7 +93,7 @@ describe("PersonalVaultAccounts", () => {
       return createElement("output", { "data-slot": "query-cache-snapshot" }, JSON.stringify(snapshot));
     }
 
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -178,7 +179,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("loads the Local Vault copy panel when its optional sheet opens", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () =>
@@ -204,7 +205,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("reuses the in-memory Unlocked Vault Session after returning from the add-account page", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () =>
@@ -232,7 +233,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("shows search no-results in an empty hosted directory while keeping the add CTA", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () =>
@@ -273,7 +274,7 @@ describe("PersonalVaultAccounts", () => {
 
   it("revalidates Shared authorization when the Vault route changes", async () => {
     mocks.refreshUnlockedVaultWorkspace.mockResolvedValue(workspace());
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     const render = () =>
       createElement(
@@ -294,7 +295,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("preserves an initial workspace through development Strict Mode effect replay", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () =>
@@ -320,8 +321,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("moves Lock into Account settings above Sign out", async () => {
-    const container = document.createElement("div");
-    document.body.append(container);
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -360,7 +360,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("clears the in-memory workspace when logout or local cleanup requests a global lock", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -390,7 +390,7 @@ describe("PersonalVaultAccounts", () => {
 
   it("opens the same in-memory workspace with an enrolled recovery passkey", async () => {
     mocks.loadUnlockedVaultWorkspaceWithPasskey.mockResolvedValue(workspace());
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -417,7 +417,7 @@ describe("PersonalVaultAccounts", () => {
   });
 
   it("does not expose Vault management links from a read-only snapshot", async () => {
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -448,7 +448,7 @@ describe("PersonalVaultAccounts", () => {
 
   it("renders only the aggregated account list with vault provenance and a dedicated add-page link", async () => {
     mocks.loadUnlockedVaultWorkspace.mockResolvedValue(workspace());
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
     await act(async () =>
       root?.render(
@@ -508,9 +508,9 @@ describe("PersonalVaultAccounts", () => {
       (link) => link.getAttribute("aria-label") === "Buka detail Brankas untuk Example, personal@example.test",
     );
     expect(personalVaultLink?.pathname).toBe("/vaults/manage/personal");
-    await act(async () =>
-      personalVaultMenuTrigger?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })),
-    );
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(personalVaultMenuTrigger?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => vi.waitFor(() => expect(document.activeElement).toBe(personalVaultMenuTrigger)));
     const sharedVaultMenuTrigger = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Kelola work@example.test"]',
     );
@@ -521,15 +521,20 @@ describe("PersonalVaultAccounts", () => {
       (link) => link.getAttribute("aria-label") === "Buka detail Brankas untuk Work, work@example.test",
     );
     expect(sharedVaultLink?.pathname).toBe("/vaults/manage/shared-1");
-    await act(async () =>
-      sharedVaultMenuTrigger?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })),
-    );
+    await act(async () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(sharedVaultMenuTrigger?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => vi.waitFor(() => expect(document.activeElement).toBe(sharedVaultMenuTrigger)));
     const filterMenu = container.querySelector<HTMLButtonElement>('[data-slot="account-directory-filter-menu"]');
     expect(actionBar?.querySelector('[data-slot="account-directory-filter-menu"]')).toBeNull();
-    await act(async () => filterMenu?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    await act(async () => {
+      filterMenu?.focus();
+      filterMenu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(filterMenu?.getAttribute("aria-expanded")).toBe("true");
     const issuerFilter = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
       (item) => item.textContent?.trim() === "Example",
     );
+    expect(issuerFilter).toBeDefined();
     await act(async () => issuerFilter?.click());
     expect(container.querySelectorAll('[data-slot="account-directory-list"] > li')).toHaveLength(1);
     expect(filterMenu?.getAttribute("data-active")).toBe("true");

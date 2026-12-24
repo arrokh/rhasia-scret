@@ -3,11 +3,12 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createConnectedTestContainer } from "@/tests/connected-test-container";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const mocks = vi.hoisted(() => ({
-  generateVaultUnlockSecret: vi.fn(() => "alpha bravo charlie delta echo foxtrot"),
+  generateVaultUnlockSecret: vi.fn(async () => "alpha bravo charlie delta echo foxtrot"),
   routerReplace: vi.fn(),
   authenticatePasskey: vi.fn(async () => ({ response: { id: "credential-response" }, prfOutput: Uint8Array.of(3, 4) })),
   evaluatePasskeyPrf: vi.fn(async () => Uint8Array.of(3, 4)),
@@ -65,7 +66,7 @@ describe("PasskeyRecoveryReset", () => {
       throw new Error(`Unexpected request: ${input}`);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () => root?.render(createElement(TestQueryProvider, null, createElement(PasskeyRecoveryReset))));
@@ -97,7 +98,7 @@ describe("PasskeyRecoveryReset", () => {
   it("copies the generated Passphrase Brankas baru", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () => root?.render(createElement(TestQueryProvider, null, createElement(PasskeyRecoveryReset))));
@@ -127,7 +128,7 @@ describe("PasskeyRecoveryReset", () => {
         throw new Error(`Unexpected request: ${input}`);
       }),
     );
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () => root?.render(createElement(TestQueryProvider, null, createElement(PasskeyRecoveryReset))));
@@ -149,7 +150,7 @@ describe("PasskeyRecoveryReset", () => {
   it("does not request recovery when the confirmation does not match", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const container = document.createElement("div");
+    const container = createConnectedTestContainer();
     root = createRoot(container);
 
     await act(async () => root?.render(createElement(TestQueryProvider, null, createElement(PasskeyRecoveryReset))));

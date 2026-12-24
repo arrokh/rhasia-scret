@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { captureAnalyticsEvent } from "@/shared/infrastructure/browser-analytics";
@@ -16,7 +16,7 @@ import { FormFieldError } from "@/shared/presentation/form-field-error";
 import { PasswordInput } from "@/shared/presentation/password-input";
 import { validateNewVaultUnlockSecret } from "../infrastructure/browser-vault-unlock-key";
 import { resetVaultUnlockSecretWithPasskey } from "../infrastructure/browser-passkey-recovery-workflow";
-import { generateVaultUnlockSecret } from "./generate-vault-unlock-secret";
+import { useGeneratedVaultUnlockSecret } from "./use-generated-vault-unlock-secret";
 import { browserClipboard } from "@/shared/infrastructure/browser-platform-ports";
 
 type Status = "idle" | "recovering" | "recovery_error" | "success";
@@ -26,8 +26,7 @@ type CopyStatus = "idle" | "copied" | "error";
 export function PasskeyRecoveryReset() {
   const t = useTranslations("Crypto.passkeyReset");
   const router = useRouter();
-  const generatedSecret = useRef<string | null>(null);
-  const [secret, setSecret] = useState("");
+  const { secret, generationFailed, regenerate } = useGeneratedVaultUnlockSecret();
   const [status, setStatus] = useState<Status>("idle");
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [customSecretVisible, setCustomSecretVisible] = useState(false);
@@ -37,10 +36,6 @@ export function PasskeyRecoveryReset() {
     onSubmit: async ({ value }) => reset(value.mode === "generated" ? secret : value.customSecret, value.confirmation),
   });
 
-  useEffect(() => {
-    generatedSecret.current ??= generateVaultUnlockSecret();
-    setSecret(generatedSecret.current);
-  }, []);
   useEffect(() => {
     if (copyStatus === "idle") return;
     const timeout = window.setTimeout(() => setCopyStatus("idle"), 2_000);
@@ -57,9 +52,7 @@ export function PasskeyRecoveryReset() {
   }
 
   function regenerateSecret() {
-    const nextSecret = generateVaultUnlockSecret();
-    generatedSecret.current = nextSecret;
-    setSecret(nextSecret);
+    regenerate();
     form.setFieldValue("confirmation", "");
     form.setFieldValue("acknowledged", false);
     setCopyStatus("idle");
@@ -139,7 +132,7 @@ export function PasskeyRecoveryReset() {
                 className="rounded-md border border-warning/25 bg-warning-surface p-3 text-center font-mono text-sm leading-6 font-bold break-words"
                 aria-label={t("newPassphrase")}
               >
-                {secret || t("generating")}
+                {secret || t(generationFailed ? "generationFailed" : "generating")}
               </output>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button
@@ -151,7 +144,12 @@ export function PasskeyRecoveryReset() {
                   {copyStatus === "copied" ? <Check /> : <Copy />}
                   {copyStatus === "copied" ? t("copied") : t("copy")}
                 </Button>
-                <Button variant="outline" type="button" disabled={!secret || unavailable} onClick={regenerateSecret}>
+                <Button
+                  variant="outline"
+                  type="button"
+                  disabled={(!secret && !generationFailed) || unavailable}
+                  onClick={regenerateSecret}
+                >
                   <RefreshCw />
                   {t("regenerate")}
                 </Button>
