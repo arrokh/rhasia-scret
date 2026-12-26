@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Locator, type Page, type Response } from "@playwright/test";
-import { cleanBrowserE2eUsers } from "./support/e2e-database";
+import { cleanBrowserE2eUsers, expireBrowserE2eInvitation } from "./support/e2e-database";
 import { e2eUserAlias, e2eUserEmail, type E2E_BROWSER_SCENARIOS, type E2E_BROWSER_ROLES } from "./support/e2e-users";
 import { expectVaultLockAction, lockVaultFromSettings } from "./support/vault-account-settings";
 
@@ -587,13 +587,15 @@ test("Shared Vault invitations, Viewer boundaries, audit, membership loss, delet
     await test.step("owner activates one Viewer and leaves another invitation pending before rotation", async () => {
       await openSharedManagement(page, ownerSecret, sharedName, sharedVaultId);
       leaveInvitation = await createInvitation(page, e2eUserEmail(leaveAlias));
-      expect(leaveInvitation).toContain("#");
-      expect(observed.requests.join("\n")).not.toContain(leaveInvitation.split("#")[1] ?? "missing-secret");
+      expect(leaveInvitation.includes("#")).toBe(true);
+      const leaveInvitationSecret = new URL(leaveInvitation).hash.slice(1);
+      expect(observed.requests.some((request) => request.includes(leaveInvitationSecret))).toBe(false);
       await redeemInvitation(leavePage, leaveInvitation, leaveSecret, [sharedName, "E2E Manual", "manual-user"]);
       await openSharedManagement(page, ownerSecret, sharedName, sharedVaultId);
       pendingInvitation = await createInvitation(page, e2eUserEmail(revokeAlias));
-      expect(pendingInvitation).toContain("#");
-      expect(observed.requests.join("\n")).not.toContain(pendingInvitation.split("#")[1] ?? "missing-secret");
+      expect(pendingInvitation.includes("#")).toBe(true);
+      const pendingInvitationSecret = new URL(pendingInvitation).hash.slice(1);
+      expect(observed.requests.some((request) => request.includes(pendingInvitationSecret))).toBe(false);
     });
 
     await test.step("owner rotates the Shared Vault key and User Encryption identity in English", async () => {
@@ -947,7 +949,7 @@ test("Shared Vault invitations, Viewer boundaries, audit, membership loss, delet
   }
 });
 
-test("a new invitation recipient initializes Personal Vault and returns to redemption", async ({
+test("an expired invitation can be replaced and accepted in a fresh recipient session", async ({
   page,
   context,
   browser,
@@ -958,7 +960,8 @@ test("a new invitation recipient initializes Personal Vault and returns to redem
   const ownerSecret = "e2e invitation owner passphrase";
   const recipientSecret = "e2e invitation recipient passphrase";
   const ownerVaultName = "E2E Invitation Owner Vault";
-  await cleanBrowserE2eUsers([e2eUserEmail(ownerAlias), e2eUserEmail(recipientAlias)]);
+  const recipientEmail = e2eUserEmail(recipientAlias);
+  await cleanBrowserE2eUsers([e2eUserEmail(ownerAlias), recipientEmail]);
   await authenticate(context, ownerAlias);
   await page.goto("/vaults");
   await initializePersonalVault(page, "E2E Invitation Owner Personal Vault", ownerSecret);
@@ -969,38 +972,95 @@ test("a new invitation recipient initializes Personal Vault and returns to redem
   await page.getByRole("link", { name: "Brankas Bersama" }).click();
   await page.getByLabel("Nama Brankas Bersama").fill(ownerVaultName);
   await page.getByRole("button", { name: "Buat Brankas" }).click();
-  await expect(page).toHaveURL(/\/vaults\/manage\/[A-Za-z0-9_-]+$/);
-  const invitation = await createInvitation(page, e2eUserEmail(recipientAlias));
+  await expect(page).toHaveURL(/\/vaults\/manage\/(?!new(?:$|\/))[A-Za-z0-9_-]+$/);
+  const sharedVaultId = new URL(page.url()).pathname.split("/").at(-1);
+  if (!sharedVaultId) throw new Error("Shared Vault ID was not present after creation.");
+  const observed = observeSensitiveSurfaces(page);
+  const expiredInvitation = await createInvitation(page, recipientEmail);
+  await expireBrowserE2eInvitation(recipientEmail);
+  await openSharedManagement(page, ownerSecret, ownerVaultName, sharedVaultId);
+  const replacementInvitation = await reinviteExpiredInvitation(page, recipientEmail);
+  expect(replacementInvitation !== expiredInvitation).toBe(true);
+  for (const invitation of [expiredInvitation, replacementInvitation]) {
+    expect(invitation.includes("#")).toBe(true);
+    const secret = new URL(invitation).hash.slice(1);
+    expect(observed.requests.some((request) => request.includes(secret))).toBe(false);
+  }
 
   const recipientContext = await browser.newContext({ baseURL: baseUrl });
   const recipientPage = await recipientContext.newPage();
   try {
     await authenticate(recipientContext, recipientAlias);
-    await recipientPage.goto(invitation);
-    await expect(recipientPage).toHaveURL(/\/vaults\/invitations\/redeem$/);
+    await openInvitationLink(recipientPage, expiredInvitation);
+    await expect.poll(() => safePagePath(recipientPage)).toBe("/vaults/invitations/redeem");
     await expect(recipientPage.getByRole("heading", { name: "Siapkan Brankas Pribadi" })).toBeVisible();
     await initializePersonalVault(recipientPage, "E2E Invitation Recipient Personal Vault", recipientSecret);
-    await expect(recipientPage).toHaveURL(/\/vaults\/invitations\/redeem$/);
+    await expect.poll(() => safePagePath(recipientPage)).toBe("/vaults/invitations/redeem");
     await expect(recipientPage.getByRole("textbox", { name: "Passphrase Brankas", exact: true })).toBeVisible({
       timeout: 30_000,
     });
     await unlockVault(recipientPage, recipientSecret);
-    const acceptInvitation = recipientPage.getByRole("button", { name: "Terima undangan" });
-    await expect(acceptInvitation).toBeVisible({ timeout: 30_000 });
-    await expect(acceptInvitation).toBeEnabled();
+    const acceptExpiredInvitation = recipientPage.getByRole("button", { name: "Terima undangan" });
+    await expect(acceptExpiredInvitation).toBeVisible({ timeout: 30_000 });
+    await expect(acceptExpiredInvitation).toBeEnabled();
     await verifyContextualHelp(
       recipientPage,
       "Buka panduan: Undangan Brankas Bersama",
       "Undangan Brankas Bersama",
       "Penerima harus masuk dengan email terverifikasi yang cocok",
     );
-    const redemptionResponse = recipientPage.waitForResponse(
+    await expectCurrentInvitationInvalidated(recipientPage);
+
+    const replacementPage = await recipientContext.newPage();
+    await openInvitationLink(replacementPage, replacementInvitation, {
+      waitUntil: "domcontentloaded",
+      timeout: 30_000,
+    });
+    const recipientPassphrase = replacementPage.getByRole("textbox", { name: "Passphrase Brankas", exact: true });
+    const acceptReplacement = replacementPage.getByRole("button", {
+      name: /Terima undangan|Menerima undangan|Accept invitation|Accepting invitation/i,
+    });
+    const workspaceState = await Promise.race([
+      recipientPassphrase
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => "locked" as const)
+        .catch(() => null),
+      acceptReplacement
+        .waitFor({ state: "visible", timeout: 30_000 })
+        .then(() => "unlocked" as const)
+        .catch(() => null),
+    ]);
+    if (workspaceState === null) throw new Error("Replacement invitation did not reach an unlocked or locked state.");
+    if (workspaceState === "locked") await unlockVault(replacementPage, recipientSecret);
+    await expect(acceptReplacement).toBeEnabled();
+    await expect(replacementPage.getByRole("alert").filter({ hasText: /undangan tidak dapat digunakan/i })).toHaveCount(
+      0,
+    );
+    await replacementPage.route("**/api/v1/secure-share-links", async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 250));
+      await route.fulfill({ response });
+    });
+    const redemptionResponse = replacementPage.waitForResponse(
       (response) =>
         response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/secure-share-links",
     );
-    await acceptInvitation.click();
+    await acceptReplacement.click({ noWaitAfter: true });
+    await expect(acceptReplacement).toBeDisabled();
+    await expect(acceptReplacement).toBeVisible();
+    await expect(acceptReplacement).toHaveAttribute("aria-busy", "true");
     expect((await redemptionResponse).status()).toBe(204);
-    await expect(recipientPage).toHaveURL(/\/vaults(?:\?|$)/, { timeout: 30_000 });
+    await expect.poll(() => safePagePath(replacementPage), { timeout: 30_000 }).toBe("/vaults");
+    await expect(replacementPage.getByRole("heading", { name: "Brankas Anda terkunci" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await unlockVault(replacementPage, recipientSecret);
+    await replacementPage.getByRole("link", { name: "Brankas", exact: true }).click();
+    await expect(replacementPage.getByText(ownerVaultName, { exact: true })).toBeVisible({ timeout: 30_000 });
   } finally {
     await recipientContext.close();
   }
@@ -1038,10 +1098,10 @@ test("a passwordless invitation recipient keeps the invitation through Personal 
     if (new URL(request.url()).pathname === "/api/v1/secure-share-links") callbackRedemptionRequestCount += 1;
   });
   try {
-    await signInPage.goto(invitation);
+    await openInvitationLink(signInPage, invitation);
     await expect(signInPage.locator("#email")).toBeVisible();
-    await expect(signInPage).toHaveURL(/\/sign-in\?[^#]+$/);
-    expect(await signInPage.evaluate(() => window.location.hash)).toBe("");
+    await expect.poll(() => safePagePath(signInPage)).toMatch(/^\/sign-in\?[^#]+$/);
+    await expect.poll(() => isPageFragmentCleared(signInPage)).toBe(true);
     await callbackPage.route("**/api/v1/auth/magic-link/redeem", async (route) => {
       await recipientContext.addCookies([
         {
@@ -1058,16 +1118,20 @@ test("a passwordless invitation recipient keeps the invitation through Personal 
         body: JSON.stringify({ returnPath: "/vaults/invitations/redeem" }),
       });
     });
-    await callbackPage.goto(
-      `/auth/confirm#token=${"a".repeat(43)}&next=${encodeURIComponent("/vaults/invitations/redeem")}`,
-    );
-    await expect(callbackPage).toHaveURL(/\/auth\/complete$/);
-    await expect(signInPage).toHaveURL(/\/vaults\/invitations\/redeem$/);
+    try {
+      await callbackPage.goto(
+        `/auth/confirm#token=${"a".repeat(43)}&next=${encodeURIComponent("/vaults/invitations/redeem")}`,
+      );
+    } catch {
+      throw new Error("Could not open the synthetic authentication callback.");
+    }
+    await expect.poll(() => safePagePath(callbackPage)).toBe("/auth/complete");
+    await expect.poll(() => safePagePath(signInPage)).toBe("/vaults/invitations/redeem");
     await expect(signInPage.getByRole("heading", { name: "Siapkan Brankas Pribadi" })).toBeVisible({
       timeout: 30_000,
     });
     await initializePersonalVault(signInPage, "E2E Passwordless Invitation Recipient Vault", recipientSecret);
-    await expect(signInPage).toHaveURL(/\/vaults\/invitations\/redeem$/);
+    await expect.poll(() => safePagePath(signInPage)).toBe("/vaults/invitations/redeem");
     await expect(signInPage.getByRole("textbox", { name: "Passphrase Brankas", exact: true })).toBeVisible({
       timeout: 30_000,
     });
@@ -1081,7 +1145,7 @@ test("a passwordless invitation recipient keeps the invitation through Personal 
     );
     await acceptInvitation.click();
     expect((await redemptionResponse).status()).toBe(204);
-    await expect(signInPage).toHaveURL(/\/vaults(?:\?|$)/, { timeout: 30_000 });
+    await expect.poll(() => safePagePath(signInPage), { timeout: 30_000 }).toBe("/vaults");
     expect(callbackRedemptionRequestCount).toBe(0);
   } finally {
     await recipientContext.close();
@@ -1361,18 +1425,46 @@ function getManagementTab(page: Page, name: string | RegExp): Locator {
 }
 
 async function createInvitation(page: Page, email: string): Promise<string> {
-  const invitationsTab = page
-    .locator('[data-slot="tabs-list"] [data-slot="tabs-trigger"]')
-    .filter({ hasText: /(Undangan|Invitations)/i })
-    .or(page.getByRole("button", { name: /(Undangan|Invitations)/i }));
-  await invitationsTab.first().waitFor({ state: "visible", timeout: 15_000 });
-  await invitationsTab.first().click();
-  await page.getByLabel("Email penerima").fill(email);
-  await page.getByRole("button", { name: "Buat undangan" }).click();
-  const output = page.getByLabel("Tautan undangan aman");
-  await expect(output).toBeVisible();
-  await page.getByRole("button", { name: "Batal", exact: true }).click();
-  return ((await output.textContent()) ?? "").trim();
+  let link = "";
+  try {
+    const invitationsTab = page
+      .locator('[data-slot="tabs-list"] [data-slot="tabs-trigger"]')
+      .filter({ hasText: /(Undangan|Invitations)/i })
+      .or(page.getByRole("button", { name: /(Undangan|Invitations)/i }));
+    await invitationsTab.first().waitFor({ state: "visible", timeout: 15_000 });
+    await invitationsTab.first().click();
+    await page.getByLabel("Email penerima").fill(email);
+    await page.getByRole("button", { name: "Buat undangan" }).click();
+    const output = page.getByLabel("Tautan undangan aman");
+    await expect(output).toBeVisible();
+    link = ((await output.textContent()) ?? "").trim();
+    await page.getByRole("button", { name: "Batal", exact: true }).click();
+  } finally {
+    await leaveInvitationOwnerScreen(page);
+  }
+  return link;
+}
+
+async function reinviteExpiredInvitation(page: Page, email: string): Promise<string> {
+  let link = "";
+  try {
+    const invitationsTab = page
+      .locator('[data-slot="tabs-list"] [data-slot="tabs-trigger"]')
+      .filter({ hasText: /(Undangan|Invitations)/i })
+      .or(page.getByRole("button", { name: /(Undangan|Invitations)/i }));
+    await invitationsTab.first().waitFor({ state: "visible", timeout: 15_000 });
+    await invitationsTab.first().click();
+    const invitationRow = page.locator("li").filter({ hasText: email });
+    await expect(invitationRow).toContainText(/Kedaluwarsa|Expired/i);
+    await invitationRow.getByRole("button", { name: "Undang kembali" }).click();
+    const output = page.getByLabel("Tautan undangan aman");
+    await expect(output).toBeVisible();
+    link = ((await output.textContent()) ?? "").trim();
+    await page.getByRole("button", { name: "Batal", exact: true }).click();
+  } finally {
+    await leaveInvitationOwnerScreen(page);
+  }
+  return link;
 }
 
 async function redeemInvitation(
@@ -1381,7 +1473,7 @@ async function redeemInvitation(
   secret: string,
   lockedPlaintext: string[],
 ): Promise<void> {
-  await page.goto(invitation);
+  await openInvitationLink(page, invitation);
   for (const value of lockedPlaintext) await expect(page.getByText(value, { exact: true })).toHaveCount(0);
   const passphraseInput = page.getByRole("textbox", { name: "Passphrase Brankas", exact: true });
   const acceptInvitation = page.getByRole("button", { name: "Terima undangan" });
@@ -1407,7 +1499,7 @@ async function redeemInvitation(
   );
   await page.getByRole("button", { name: "Terima undangan" }).click();
   expect((await redemptionResponse).status()).toBe(204);
-  await expect(page).toHaveURL(/\/vaults(?:\?|$)/, { timeout: 30_000 });
+  await expect.poll(() => safePagePath(page), { timeout: 30_000 }).toBe("/vaults");
   await expect(page.getByRole("heading", { name: "Brankas Anda terkunci" })).toBeVisible({ timeout: 30_000 });
   for (const value of lockedPlaintext) await expect(page.getByText(value, { exact: true })).toHaveCount(0);
   await unlockVault(page, secret);
@@ -1419,15 +1511,68 @@ async function redeemInvitation(
 }
 
 async function expectInvitationInvalidated(page: Page, invitation: string, secret: string): Promise<void> {
-  await page.goto(invitation);
+  await openInvitationLink(page, invitation);
   await page.getByRole("textbox", { name: "Passphrase Brankas", exact: true }).fill(secret);
   await page.getByRole("button", { name: "Buka Brankas" }).click();
-  await expect(page.getByRole("button", { name: "Terima undangan" })).toBeVisible({ timeout: 30_000 });
+  await expectCurrentInvitationInvalidated(page);
+}
+
+async function safePagePath(page: Page): Promise<string> {
+  try {
+    return await page.evaluate(() => `${window.location.pathname}${window.location.search}`);
+  } catch {
+    return "";
+  }
+}
+
+async function isPageFragmentCleared(page: Page): Promise<boolean> {
+  try {
+    return await page.evaluate(() => window.location.hash === "");
+  } catch {
+    return false;
+  }
+}
+
+async function leaveInvitationOwnerScreen(page: Page): Promise<void> {
+  try {
+    await page.goto("/vaults", { waitUntil: "domcontentloaded", timeout: 30_000 });
+  } catch {
+    await page.evaluate(() => document.body.replaceChildren()).catch(() => undefined);
+    throw new Error("Could not leave the Shared Vault invitation screen.");
+  }
+}
+
+async function openInvitationLink(
+  page: Page,
+  invitation: string,
+  options?: Parameters<Page["goto"]>[1],
+): Promise<void> {
+  try {
+    await page.goto(invitation, options);
+    await expect.poll(() => isPageFragmentCleared(page), { timeout: 10_000 }).toBe(true);
+  } catch {
+    await clearInvitationFragment(page);
+    throw new Error("Could not safely open the synthetic invitation link.");
+  }
+}
+
+async function clearInvitationFragment(page: Page): Promise<void> {
+  await page
+    .evaluate(() => {
+      if (window.location.hash)
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    })
+    .catch(() => undefined);
+}
+
+async function expectCurrentInvitationInvalidated(page: Page): Promise<void> {
+  const acceptInvitation = page.getByRole("button", { name: "Terima undangan" });
+  await expect(acceptInvitation).toBeVisible({ timeout: 30_000 });
   const responsePromise = page.waitForResponse(
     (response) =>
       response.request().method() === "GET" && new URL(response.url()).pathname === "/api/v1/secure-share-links",
   );
-  await page.getByRole("button", { name: "Terima undangan" }).click();
+  await acceptInvitation.click();
   expect((await responsePromise).status()).toBe(404);
   await expect(
     page.getByRole("alert").filter({ hasText: /undangan tidak dapat digunakan|invitation cannot be used/i }),
@@ -1637,7 +1782,7 @@ async function assertNoSensitiveLeak(
   ];
   for (const value of sensitive) {
     expect(value.length).toBeGreaterThan(0);
-    for (const surface of surfaces) expect(surface).not.toContain(value);
+    for (const surface of surfaces) expect(surface.includes(value)).toBe(false);
   }
 }
 

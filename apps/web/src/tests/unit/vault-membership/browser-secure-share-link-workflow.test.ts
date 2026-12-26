@@ -6,15 +6,57 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/shared/infrastructure/browser-api-client", () => ({
   browserAuthenticatedTransport: { request: mocks.request },
+  BrowserApiError: class BrowserApiError extends Error {
+    public constructor(
+      message: string,
+      public readonly status: number,
+    ) {
+      super(message);
+      this.name = "BrowserApiError";
+    }
+  },
 }));
 vi.mock("@/modules/vault-membership/infrastructure/browser-secure-share-link-redemption", () => ({
   redeemSecureShareLinkMaterial: mocks.redeemSecureShareLinkMaterial,
 }));
 
-import { redeemSecureShareLink } from "@/modules/vault-membership/infrastructure/browser-secure-share-link-workflow";
+import {
+  checkSecureShareLinkMembership,
+  redeemSecureShareLink,
+} from "@/modules/vault-membership/infrastructure/browser-secure-share-link-workflow";
 
-describe("redeemSecureShareLink", () => {
+describe("Secure Share Link browser workflow", () => {
   afterEach(() => vi.clearAllMocks());
+
+  it("checks access for only the exact Shared Vault and current authenticated user", async () => {
+    mocks.request.mockResolvedValueOnce(response(200, { encryptedName: "synthetic-ciphertext" }));
+    await expect(checkSecureShareLinkMembership("vault-1")).resolves.toBe(true);
+    expect(mocks.request).toHaveBeenCalledWith({
+      url: "/v1/shared-vaults/vault-1",
+      method: "GET",
+      cache: "no-store",
+    });
+
+    mocks.request.mockResolvedValueOnce(response(404, { error: "shared_vault_unavailable" }));
+    await expect(checkSecureShareLinkMembership("vault-2")).resolves.toBe(false);
+    expect(mocks.request).toHaveBeenLastCalledWith({
+      url: "/v1/shared-vaults/vault-2",
+      method: "GET",
+      cache: "no-store",
+    });
+  });
+
+  it.each([401, 403])(
+    "preserves bounded authentication status %i for exact-Vault membership checks",
+    async (status) => {
+      mocks.request.mockResolvedValueOnce(response(status, { error: "synthetic_auth_error" }));
+
+      await expect(checkSecureShareLinkMembership("vault-1")).rejects.toMatchObject({
+        name: "BrowserApiError",
+        status,
+      });
+    },
+  );
 
   it("uses a verifier for lookup and sends only the recipient-wrapped Vault Encryption Key", async () => {
     const encryptedPackage = new Uint8Array(13).fill(2);
@@ -93,7 +135,7 @@ describe("redeemSecureShareLink", () => {
         profileId: "profile-1",
         publicKey: { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) },
       }),
-    ).rejects.toThrow("verifier mismatch");
+    ).rejects.toMatchObject({ stage: "local_processing", outcome: "unavailable" });
     expect(mocks.request).toHaveBeenCalledTimes(1);
   });
 });

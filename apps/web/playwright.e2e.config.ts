@@ -23,9 +23,12 @@ export default defineConfig({
   globalSetup: "./src/tests/browser/support/global-setup.ts",
   globalTeardown: "./src/tests/browser/support/global-teardown.ts",
   projects: supportedBrowserProjects,
+  // Invitation fragments are bearer secrets; do not retain browser media or traces.
   use: {
     baseURL: browserTestBaseUrl,
-    trace: "retain-on-failure",
+    trace: "off",
+    screenshot: "off",
+    video: "off",
   },
   webServer: {
     command: `pnpm exec tsx scripts/run-browser-server.ts ${browserTestPort} localhost`,
