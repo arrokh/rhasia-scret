@@ -774,7 +774,7 @@ function InvitationPanel({
         readOnlyPreview={readOnlyPreview}
       />
       {latestInvitation && Date.parse(latestInvitation.expiresAt) > now && (
-        <SecureInvitationLink email={latestInvitation.email} link={latestInvitation.link} />
+        <SecureInvitationLink key={latestInvitation.id} email={latestInvitation.email} link={latestInvitation.link} />
       )}
       {emailConfirmationFailed && (
         <StatusBanner tone="danger" role="alert">

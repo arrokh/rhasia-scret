@@ -245,6 +245,17 @@ describe("Shared Vault owner invitation actions", () => {
     expect(writeTextSpy).toHaveBeenCalledWith(expect.stringContaining("synthetic-current-link-secret"));
     await act(async () => findButton(container, "Salin undangan untuk viewer@example.test").click());
     expect(writeTextSpy).toHaveBeenLastCalledWith(expect.stringContaining("synthetic-current-link-secret"));
+
+    mocks.createSharedVaultInvitation.mockResolvedValueOnce({
+      id: "invitation-other",
+      secret: "synthetic-other-link-secret",
+      expiresAt: replacementExpiry,
+    });
+    await fillAndCreateInvitation(container, "other@example.test");
+    expect(container.textContent).not.toContain("Draf email dibuka");
+    expect(findButton(container, "Salin tautan")).toBeDefined();
+    await act(async () => findButton(container, "Salin tautan").click());
+    expect(writeTextSpy).toHaveBeenLastCalledWith(expect.stringContaining("synthetic-other-link-secret"));
     expect(mocks.createSharedVaultInvitation).toHaveBeenNthCalledWith(
       2,
       "vault-1",
