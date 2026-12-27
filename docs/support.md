@@ -29,6 +29,29 @@ passphrases, OTPs, TOTP secrets, QR data, Secure Share Link fragments, cookies,
 authorization headers, provider tokens, database URLs, archive keys, or
 decrypted Vault content. Screenshots must be redacted before upload.
 
+## Shared Vault invitation recovery
+
+Owners should use the newest invitation link after re-inviting an expired
+recipient. The server cannot recover the previous link. If an invitation has
+expired, use the owner-side re-invite action to create a fresh one.
+
+Recipients should sign in with the exact verified email invited by the owner.
+After a temporary service or network failure, retry the same link; a new
+invitation is not required. If acceptance times out or returns an uncertain
+result, check access to that exact Shared Vault from the intended account.
+Access to another Vault does not prove that this invitation was accepted.
+If sign-in has expired, sign in again and reopen the owner's latest active
+link.
+
+The browser uses bounded workflow stages and failure categories without
+including the link fragment or Vault content. A displayed request reference is
+an opaque correlation value, not proof that redemption succeeded or failed; it
+appears only when a validated opaque ID is returned. It may help support
+investigate an event, but no historical cause should be inferred from a
+generic error alone. A support
+report may include the reference, approximate time and time zone, browser,
+route, and safe error wording. Never include the invitation URL or fragment.
+
 ## Triage and escalation
 
 Maintainers label incoming requests as bug, feature, documentation, security,

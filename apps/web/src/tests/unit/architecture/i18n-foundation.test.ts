@@ -328,6 +328,7 @@ function validateCatalog(locale: "id" | "en", messages: typeof idMessages): stri
     language: "language",
     phrase: "HAPUS AKUN",
     receiptId: "receipt-id",
+    reference: "request-reference",
     version: "0.1.0",
     name: "name",
     newVault: "no",

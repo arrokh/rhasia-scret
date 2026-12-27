@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import {
@@ -54,6 +54,14 @@ import {
 } from "./hooks/use-vault-participants";
 
 type MembershipVault = { id: string; key: Uint8Array; keyVersion: number };
+
+function currentInvitationTime(): number {
+  return Date.now();
+}
+
+function normalizedInvitationEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 export function VaultMembershipDefaults({
   vaultId,
@@ -487,25 +495,83 @@ function InvitationPanel({
   readOnlyPreview?: boolean;
 }) {
   const t = useTranslations("VaultManagement.invitations");
+  const [now, setNow] = useState(0);
   const [participantToDelete, setParticipantToDelete] = useState<BrowserVaultParticipant | null>(null);
   const [participantToConfigure, setParticipantToConfigure] = useState<BrowserVaultParticipant | null>(
     () => participants.find(({ key }) => key === configureParticipantKey) ?? null,
   );
   const [pendingLinks, setPendingLinks] = useState<Record<string, string>>({});
-  const [createdInvitations, setCreatedInvitations] = useState<Array<{ id: string; email: string; expiresAt: string }>>(
-    [],
-  );
-  const [replacedInvitationIds, setReplacedInvitationIds] = useState<string[]>([]);
+  const [createdInvitations, setCreatedInvitations] = useState<
+    Array<{ id: string; email: string; expiresAt: string; replacesInvitationIds?: string[] }>
+  >([]);
   const [copiedInvitationId, setCopiedInvitationId] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<"failed" | "unavailable" | null>(null);
   const [reinvitingInvitationId, setReinvitingInvitationId] = useState<string | null>(null);
-  const [latestInvitation, setLatestInvitation] = useState<{ email: string; link: string } | null>(null);
-  const [emailConfirmation, setEmailConfirmation] = useState<{ email: string; link: string } | null>(null);
+  const [latestInvitation, setLatestInvitation] = useState<{
+    id: string;
+    email: string;
+    expiresAt: string;
+    link: string;
+  } | null>(null);
+  const [emailConfirmation, setEmailConfirmation] = useState<{
+    id: string;
+    email: string;
+    expiresAt: string;
+    link: string;
+  } | null>(null);
   const [emailConfirmationFailed, setEmailConfirmationFailed] = useState(false);
   const [reinvitationFailed, setReinvitationFailed] = useState(false);
   const deleteMutation = useDeleteVaultParticipantMutation(vault.id);
+  const nextInvitationExpiration = [
+    ...createdInvitations.map(({ expiresAt }) => expiresAt),
+    ...participants.flatMap((participant) =>
+      participant.kind === "INVITATION" && participant.invitationState === "PENDING" && participant.expiresAt
+        ? [participant.expiresAt]
+        : [],
+    ),
+  ].reduce((nearest, expiresAt) => {
+    const expiry = Date.parse(expiresAt);
+    return Number.isFinite(expiry) && expiry > now ? Math.min(nearest, expiry) : nearest;
+  }, Number.POSITIVE_INFINITY);
+  useEffect(() => {
+    if (!Number.isFinite(nextInvitationExpiration)) return;
+    const timer = window.setTimeout(
+      () => {
+        const currentTime = Date.now();
+        setNow(currentTime);
+        const expiredIds = new Set([
+          ...createdInvitations.filter(({ expiresAt }) => Date.parse(expiresAt) <= currentTime).map(({ id }) => id),
+          ...participants
+            .filter(
+              (participant) =>
+                participant.kind === "INVITATION" &&
+                participant.invitationState === "PENDING" &&
+                participant.expiresAt !== null &&
+                Date.parse(participant.expiresAt) <= currentTime,
+            )
+            .flatMap((participant) => (participant.invitationId ? [participant.invitationId] : [])),
+        ]);
+        if (!expiredIds.size) return;
+        setPendingLinks((current) => {
+          const next = { ...current };
+          for (const id of expiredIds) delete next[id];
+          return next;
+        });
+        setCopiedInvitationId((current) => (current && expiredIds.has(current) ? null : current));
+        if (latestInvitation && expiredIds.has(latestInvitation.id)) setEmailConfirmationFailed(false);
+        setLatestInvitation((current) => (current && expiredIds.has(current.id) ? null : current));
+        setEmailConfirmation((current) => (current && expiredIds.has(current.id) ? null : current));
+        onCreated();
+      },
+      Math.max(0, nextInvitationExpiration - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [createdInvitations, latestInvitation, nextInvitationExpiration, onCreated, now, participants]);
+  const replacedInvitationIds = new Set(
+    createdInvitations.flatMap(({ replacesInvitationIds }) => replacesInvitationIds ?? []),
+  );
   const visibleParticipants = participants.filter(
-    ({ invitationId }) => !invitationId || !replacedInvitationIds.includes(invitationId),
+    ({ invitationId }) => !invitationId || !replacedInvitationIds.has(invitationId),
   );
   const invited = [
     ...visibleParticipants,
@@ -517,8 +583,8 @@ function InvitationPanel({
         kind: "INVITATION" as const,
         userId: null,
         invitationId: id,
-        invitationState: "PENDING" as const,
-        invitedAt: new Date().toISOString(),
+        invitationState: Date.parse(expiresAt) <= now ? ("EXPIRED" as const) : ("PENDING" as const),
+        invitedAt: new Date(Date.parse(expiresAt) - 7 * 24 * 60 * 60 * 1_000).toISOString(),
         expiresAt,
         permissionOverrides: null,
         effectiveAccountPermissions: null,
@@ -540,6 +606,10 @@ function InvitationPanel({
           delete next[invitationId];
           return next;
         });
+        setCopiedInvitationId((current) => (current === invitationId ? null : current));
+        setLatestInvitation((current) => (current?.id === invitationId ? null : current));
+        setEmailConfirmation((current) => (current?.id === invitationId ? null : current));
+        setEmailConfirmationFailed(false);
       }
       setParticipantToDelete(null);
     } catch (error) {
@@ -557,6 +627,18 @@ function InvitationPanel({
       setCopyStatus("unavailable");
       return;
     }
+    const invitation = createdInvitations.find(({ id }) => id === invitationId);
+    if (invitation && Date.parse(invitation.expiresAt) <= currentInvitationTime()) {
+      setPendingLinks((current) => {
+        const next = { ...current };
+        delete next[invitationId];
+        return next;
+      });
+      setLatestInvitation((current) => (current?.id === invitationId ? null : current));
+      setEmailConfirmation((current) => (current?.id === invitationId ? null : current));
+      setCopyStatus("unavailable");
+      return;
+    }
     try {
       await browserClipboard.writeText(link);
       setCopyStatus(null);
@@ -569,23 +651,76 @@ function InvitationPanel({
     invitation: { id: string; email: string; expiresAt: string; link: string },
     replacedInvitationId?: string,
   ) {
+    const currentTime = currentInvitationTime();
+    const normalizedEmail = normalizedInvitationEmail(invitation.email);
+    const supersededInvitationIds = new Set([
+      ...createdInvitations
+        .filter(({ email }) => normalizedInvitationEmail(email) === normalizedEmail)
+        .map(({ id }) => id),
+      ...participants
+        .filter(
+          (participant) =>
+            participant.kind === "INVITATION" &&
+            participant.invitationId !== null &&
+            normalizedInvitationEmail(participant.email) === normalizedEmail,
+        )
+        .flatMap(({ invitationId }) => (invitationId ? [invitationId] : [])),
+      ...(replacedInvitationId ? [replacedInvitationId] : []),
+    ]);
+    supersededInvitationIds.delete(invitation.id);
+    setNow(currentTime);
+    const expired = Date.parse(invitation.expiresAt) <= currentTime;
     setPendingLinks((current) => {
-      const next = { ...current, [invitation.id]: invitation.link };
-      if (replacedInvitationId) delete next[replacedInvitationId];
+      const next = { ...current };
+      if (expired) delete next[invitation.id];
+      else next[invitation.id] = invitation.link;
+      for (const id of supersededInvitationIds) delete next[id];
       return next;
     });
     setCreatedInvitations((current) => [
-      ...current.filter(({ id }) => id !== invitation.id && id !== replacedInvitationId),
-      { id: invitation.id, email: invitation.email, expiresAt: invitation.expiresAt },
+      ...current.filter(
+        ({ id, email }) =>
+          id !== invitation.id &&
+          !supersededInvitationIds.has(id) &&
+          normalizedInvitationEmail(email) !== normalizedEmail,
+      ),
+      {
+        id: invitation.id,
+        email: invitation.email,
+        expiresAt: invitation.expiresAt,
+        ...(supersededInvitationIds.size ? { replacesInvitationIds: [...supersededInvitationIds] } : {}),
+      },
     ]);
-    if (replacedInvitationId) setReplacedInvitationIds((current) => [...current, replacedInvitationId]);
-    setLatestInvitation({ email: invitation.email, link: invitation.link });
-    setEmailConfirmation({ email: invitation.email, link: invitation.link });
+    setLatestInvitation(
+      expired
+        ? null
+        : {
+            id: invitation.id,
+            email: invitation.email,
+            expiresAt: invitation.expiresAt,
+            link: invitation.link,
+          },
+    );
+    setEmailConfirmation(
+      expired
+        ? null
+        : {
+            id: invitation.id,
+            email: invitation.email,
+            expiresAt: invitation.expiresAt,
+            link: invitation.link,
+          },
+    );
     setEmailConfirmationFailed(false);
     onCreated();
   }
   function confirmEmailDelivery() {
     if (!emailConfirmation) return;
+    if (Date.parse(emailConfirmation.expiresAt) <= currentInvitationTime()) {
+      setEmailConfirmation(null);
+      setLatestInvitation((current) => (current?.id === emailConfirmation.id ? null : current));
+      return;
+    }
     try {
       openInvitationEmailComposer({
         recipientEmail: emailConfirmation.email,
@@ -602,7 +737,12 @@ function InvitationPanel({
 
   async function reinvite(participant: BrowserVaultParticipant) {
     if (readOnlyPreview) return;
-    if (!participant.invitationId || participant.invitationState !== "EXPIRED") return;
+    if (!participant.invitationId) return;
+    const expiry = participant.expiresAt ? Date.parse(participant.expiresAt) : Number.NaN;
+    const expired =
+      participant.invitationState === "EXPIRED" ||
+      (participant.invitationState === "PENDING" && Number.isFinite(expiry) && expiry <= currentInvitationTime());
+    if (!expired) return;
     setReinvitingInvitationId(participant.invitationId);
     setReinvitationFailed(false);
     try {
@@ -633,13 +773,15 @@ function InvitationPanel({
         initialEmail={initialEmail}
         readOnlyPreview={readOnlyPreview}
       />
-      {latestInvitation && <SecureInvitationLink email={latestInvitation.email} link={latestInvitation.link} />}
+      {latestInvitation && Date.parse(latestInvitation.expiresAt) > now && (
+        <SecureInvitationLink key={latestInvitation.id} email={latestInvitation.email} link={latestInvitation.link} />
+      )}
       {emailConfirmationFailed && (
         <StatusBanner tone="danger" role="alert">
           {t("emailError")}
         </StatusBanner>
       )}
-      {emailConfirmation && (
+      {emailConfirmation && Date.parse(emailConfirmation.expiresAt) > now && (
         <ConfirmationDialog
           title={t("sendEmailConfirmTitle")}
           description={t("sendEmailConfirmDescription", { email: emailConfirmation.email })}
@@ -673,7 +815,10 @@ function InvitationPanel({
           <ul className="grid list-none gap-2 p-0">
             {invited.map((participant) => {
               const invitationId = participant.kind === "INVITATION" ? participant.invitationId : null;
-              const expired = participant.invitationState === "EXPIRED";
+              const expiresAt = participant.expiresAt ? Date.parse(participant.expiresAt) : Number.NaN;
+              const expired =
+                participant.invitationState === "EXPIRED" ||
+                (participant.invitationState === "PENDING" && Number.isFinite(expiresAt) && expiresAt <= now);
               const linkAvailable = invitationId ? Boolean(pendingLinks[invitationId]) : false;
               return (
                 <li

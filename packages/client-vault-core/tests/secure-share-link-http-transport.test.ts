@@ -109,6 +109,24 @@ describe("SecureShareLinkHttpTransport", () => {
     );
   });
 
+  it("keeps only opaque response request IDs on bounded transport errors", async () => {
+    const safe = new SecureShareLinkHttpTransport(
+      new StubTransport([response(503, { error: "service_unavailable" }, "0123456789abcdef0123456789abcdef")]),
+    );
+    const safeError = await safe.lookup(verifier).catch((error: unknown) => error);
+    expect(safeError).toMatchObject({
+      status: 503,
+      code: "service_unavailable",
+      requestId: "0123456789abcdef0123456789abcdef",
+    });
+
+    const unsafe = new SecureShareLinkHttpTransport(
+      new StubTransport([response(503, { error: "service_unavailable" }, "vault-1-secret-fragment")]),
+    );
+    const unsafeError = await unsafe.lookup(verifier).catch((error: unknown) => error);
+    expect(unsafeError).toMatchObject({ status: 503, code: "service_unavailable", requestId: undefined });
+  });
+
   it("does not forward unexpected runtime request fields", async () => {
     const transport = new StubTransport([response(201, { id: "invitation_1", expiresAt: "2026-09-08T00:00:00.000Z" })]);
     const protocol = new SecureShareLinkHttpTransport(transport);
@@ -157,11 +175,11 @@ class StubTransport implements AuthenticatedTransport {
   }
 }
 
-function response(status: number, body: unknown): PlatformHttpResponse {
+function response(status: number, body: unknown, requestId?: string): PlatformHttpResponse {
   return {
     status,
     ok: status >= 200 && status < 300,
-    headers: { get: () => null },
+    headers: { get: (name: string) => (name.toLowerCase() === "x-request-id" ? (requestId ?? null) : null) },
     json: async <Value>() => body as Value,
     bytes: async () => new Uint8Array(),
     text: async () => (body === null ? "" : JSON.stringify(body)),

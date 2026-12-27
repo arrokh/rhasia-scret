@@ -35,6 +35,8 @@ async function main(): Promise<void> {
         ...process.env,
         BROWSER_TEST_PORT: String(port),
         NEXT_DIST_DIR: distDir,
+        // Secret-bearing E2E flows do not need a fallback full-page failure snapshot.
+        ...(suiteName === "e2e" ? { PLAYWRIGHT_NO_COPY_PROMPT: "1" } : {}),
         ...(suiteWorkers ? { PLAYWRIGHT_WORKERS: suiteWorkers } : {}),
       },
       stdio: "inherit",

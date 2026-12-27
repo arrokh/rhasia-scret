@@ -78,6 +78,50 @@ func TestCleanBrowserE2EUsers(t *testing.T) {
 	}
 }
 
+func TestExpireBrowserE2EInvitation(t *testing.T) {
+	if os.Getenv("RHSIA_BROWSER_E2E_EXPIRE") != "1" {
+		t.Skip("explicit browser E2E invitation expiry is not enabled")
+	}
+	if os.Getenv("RHSIA_GO_INTEGRATION_DATABASE_URL") == "" {
+		t.Fatal("browser E2E invitation expiry requires a verified disposable PostgreSQL test database")
+	}
+	email, err := browserE2ECleanupEmails(mustJSONEmail(t, os.Getenv("RHSIA_BROWSER_E2E_EXPIRE_EMAIL")))
+	if err != nil || len(email) != 1 {
+		t.Fatal("browser E2E invitation expiry requires one synthetic browser E2E email")
+	}
+	pool := NewDisposablePostgresPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	tag, err := pool.Exec(
+		ctx,
+		`UPDATE vault_invitations
+		 SET expires_at = $2
+		 WHERE id = (
+			 SELECT id FROM vault_invitations
+			 WHERE recipient_email = $1 AND status = 'PENDING' AND expires_at > NOW()
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT 1
+		 )`,
+		email[0],
+		time.Now().UTC().Add(-time.Minute),
+	)
+	if err != nil {
+		t.Fatal("expire a synthetic pending browser E2E invitation")
+	}
+	if tag.RowsAffected() != 1 {
+		t.Fatalf("expired %d synthetic pending browser E2E invitations; want exactly one", tag.RowsAffected())
+	}
+}
+
+func mustJSONEmail(t *testing.T, value string) string {
+	t.Helper()
+	encoded, err := json.Marshal([]string{value})
+	if err != nil {
+		t.Fatal("encode synthetic browser E2E email")
+	}
+	return string(encoded)
+}
+
 func TestBrowserE2ECleanupEmailsAllowsOnlySyntheticDomain(t *testing.T) {
 	emails, err := browserE2ECleanupEmails("")
 	if err != nil || emails == nil || len(emails) != 0 {

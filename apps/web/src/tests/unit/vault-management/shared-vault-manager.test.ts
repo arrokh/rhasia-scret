@@ -365,7 +365,7 @@ describe("dedicated Vault management", () => {
     mocks.createSharedVaultInvitation.mockResolvedValue({
       id: "pending-1",
       secret: "client-only-secret",
-      expiresAt: "2026-08-05T12:00:00.000Z",
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1_000).toISOString(),
     });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -440,7 +440,7 @@ describe("dedicated Vault management", () => {
     mocks.createSharedVaultInvitation.mockResolvedValue({
       id: "replacement-1",
       secret: "replacement-client-secret",
-      expiresAt: "2026-08-05T12:00:00.000Z",
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1_000).toISOString(),
     });
     vi.stubGlobal(
       "fetch",
