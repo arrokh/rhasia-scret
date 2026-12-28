@@ -16,7 +16,7 @@ vi.mock("@/modules/authenticator-account/presentation/vault-workspace-unlock", (
   VaultWorkspaceUnlock: () => createElement("h2", null, "Brankas Anda terkunci"),
 }));
 
-import VaultDirectoryPage from "@/app/vaults/manage/page";
+import VaultDirectoryPage from "@/app/(app)/vaults/manage/page";
 import { UnlockedVaultWorkspaceProvider } from "@/modules/authenticator-account";
 import type { UnlockedVaultWorkspace } from "@/modules/sync";
 import { TestQueryProvider } from "@/tests/test-query-provider";

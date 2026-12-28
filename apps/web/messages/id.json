@@ -24,6 +24,11 @@
       "openLocalVault": "Buka Brankas Lokal",
       "openOffline": "Buka snapshot luring"
     },
+    "notFound": {
+      "title": "Halaman tidak ditemukan",
+      "description": "Alamat ini tidak ada atau sudah dipindahkan.",
+      "home": "Kembali ke beranda"
+    },
     "contextualHelp": {
       "open": "Buka panduan: {topic}",
       "close": "Tutup panduan",

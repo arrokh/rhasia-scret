@@ -14,8 +14,8 @@ describe("navigation and interaction performance boundaries", () => {
   });
 
   it("provides nested loading boundaries without duplicate progressbar fallbacks", () => {
-    expect(source("src/app/vaults/loading.tsx")).toContain("PageLoadingSkeleton");
-    expect(source("src/app/vaults/manage/loading.tsx")).toContain("PageLoadingSkeleton");
+    expect(source("src/app/(app)/vaults/loading.tsx")).toContain("PageLoadingSkeleton");
+    expect(source("src/app/(app)/vaults/manage/loading.tsx")).toContain("PageLoadingSkeleton");
     expect(source("src/shared/presentation/page-loading-skeleton.tsx")).not.toContain('role="progressbar"');
   });
 
@@ -52,7 +52,7 @@ describe("navigation and interaction performance boundaries", () => {
     expect(source("src/modules/authenticator-account/presentation/personal-vault-accounts.tsx")).toContain(
       '<Link href="/vaults/manage" prefetch={true}',
     );
-    expect(source("src/app/vaults/manage/page.tsx")).toContain("backPrefetch");
+    expect(source("src/app/(app)/vaults/manage/page.tsx")).toContain("backPrefetch");
     expect(source("src/modules/vault-management/presentation/shared-vault-manager.tsx")).not.toContain(
       "prefetch={true}",
     );

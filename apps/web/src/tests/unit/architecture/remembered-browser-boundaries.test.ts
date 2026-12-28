@@ -60,7 +60,7 @@ describe("Remembered Browser production boundaries", () => {
   });
 
   it("keeps its interactive test harness unavailable in production", () => {
-    const preview = source("src/app/ui-preview/remembered-browser/page.tsx");
+    const preview = source("src/app/(app)/ui-preview/remembered-browser/page.tsx");
     expect(preview).toContain('process.env.NODE_ENV === "production"');
     expect(preview).toContain("notFound()");
   });

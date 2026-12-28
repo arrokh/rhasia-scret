@@ -19,7 +19,8 @@ const pwaServerEnvironment = createPwaServerEnvironment(process.env, browserTest
 
 export default defineConfig({
   testDir: "src/tests/browser",
-  testMatch: "offline-pwa.spec.ts",
+  // Behavior that only a production build shows: the service worker and the prerendered landing page (ADR-0067).
+  testMatch: ["offline-pwa.spec.ts", "static-landing.spec.ts"],
   fullyParallel: true,
   workers: configuredPlaywrightWorkers(undefined),
   timeout: 60_000,

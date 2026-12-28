@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const approvedProviderPaths = [
   join(process.cwd(), "src/modules/identity"),
-  join(process.cwd(), "src/app/auth/confirm"),
+  join(process.cwd(), "src/app/(app)/auth/confirm"),
 ];
 const forbiddenProviderImports = /from ["'](?:openid-client|jose)|require\(["'](?:openid-client|jose)/;
 

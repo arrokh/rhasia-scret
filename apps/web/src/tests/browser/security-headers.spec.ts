@@ -2,21 +2,29 @@ import { expect, test } from "@playwright/test";
 
 test.describe("browser security delivery headers", () => {
   test("protects pages, APIs, offline shell, manifest, service worker, and static assets", async ({ page }) => {
+    // `/` opens the prerendered landing page, whose CSP comes from its own header rule rather than the proxy nonce
+    // (ADR-0067); the production suite checks its script hashes.
     const pageResponse = await page.goto("/", { waitUntil: "domcontentloaded" });
     expect(pageResponse).not.toBeNull();
-    expectSecurityHeaders(pageResponse!, true);
+    expect(new URL(pageResponse!.url()).pathname).toBe("/landing");
+    expectSecurityHeaders(pageResponse!, false);
+    expect(pageResponse!.headers()["content-security-policy"]).not.toContain("'nonce-");
 
     const responses = await Promise.all([
+      page.request.get("/sign-in"),
       page.request.get("/api/v1/health"),
       page.request.get("/offline"),
       page.request.get("/manifest.webmanifest"),
       page.request.get("/sw.js"),
       page.request.get("/assets/icon.png"),
     ]);
-    for (const response of responses) expectSecurityHeaders(response, response.url().endsWith("/offline"));
-    expect(responses[0].headers()["cache-control"]).toBe("no-store, private");
-    expect(responses[2].headers()["content-type"]).toContain("manifest");
-    expect(responses[3].headers()["content-type"]).toContain("javascript");
+    const requestRendered = new Set(["/sign-in", "/offline"]);
+    for (const response of responses)
+      expectSecurityHeaders(response, requestRendered.has(new URL(response.url()).pathname));
+    expect(new URL(responses[0].url()).pathname).toBe("/sign-in");
+    expect(responses[1].headers()["cache-control"]).toBe("no-store, private");
+    expect(responses[3].headers()["content-type"]).toContain("manifest");
+    expect(responses[4].headers()["content-type"]).toContain("javascript");
   });
 
   test("allows same-origin Next.js chunks across client-side navigation", async ({ page }) => {

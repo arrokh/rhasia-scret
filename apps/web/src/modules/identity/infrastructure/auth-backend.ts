@@ -73,3 +73,12 @@ function readUrl(value: string | undefined, name: AuthConfigurationField): URL {
 function configurationError(field: AuthConfigurationField, message: string): AuthenticationConfigurationError {
   return new AuthenticationConfigurationError(field, message);
 }
+
+/** The configured web auth backend, or "invalid" when the configuration cannot be read. */
+export function readWebAuthBackend(): AuthBackend | "invalid" {
+  try {
+    return readAuthConfiguration().backend;
+  } catch {
+    return "invalid";
+  }
+}

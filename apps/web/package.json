@@ -13,7 +13,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "tsx scripts/build-web.ts",
     "postbuild": "tsx scripts/remove-client-source-maps.ts && pnpm run verify:build-output",
     "start": "next start",
     "lint": "eslint .",

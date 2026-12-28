@@ -4,15 +4,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/locale-switcher", () => ({ LocaleSwitcher: () => null }));
+// The prerendered route sets its locale through next-intl server APIs, which need the React server runtime.
+vi.mock("@/i18n/static-locale", () => ({ resolveStaticLocale: async () => "id" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => "/landing",
 }));
-import LandingPage from "@/app/landing/page";
+import LandingPage from "@/app/[locale]/landing/page";
 
 describe("LandingPage", () => {
   it("presents the public product landing page with local and hosted Vault calls to action", async () => {
-    const page = await LandingPage();
+    const page = await LandingPage({ params: Promise.resolve({ locale: "id" }) });
     // The server-rendered phone poster contains the unlock preview, which reads the root QueryProvider.
     const queryClient = new QueryClient();
     const markup = renderToStaticMarkup(

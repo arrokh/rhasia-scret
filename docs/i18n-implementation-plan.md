@@ -12,7 +12,7 @@ Apply [core-flow testing policy](core-flow-testing.md) when maintaining this pla
 
 ## Current state
 
-- `apps/web/src/app/layout.tsx` resolves `<html lang>` and localized metadata.
+- `apps/web/src/app/(app)/layout.tsx` resolves `<html lang>` and localized metadata from the cookie for every request-rendered route. `apps/web/src/app/[locale]/layout.tsx` does the same for the two prerendered `/landing` variants, which `next.config.ts` selects by the same cookie ([ADR-0067](adr/0067-static-landing-page-csp.md)).
 - `apps/web/src/app/manifest.ts` resolves the localized `lang` and description.
 - The web app uses `next-intl` in the permitted composition and presentation layers, with typed `apps/web/messages/id.json` / `apps/web/messages/en.json` catalogs at exact key parity.
 - Localized metadata, manifest fields, accessibility text, validation/errors, development previews, browser coverage, and read-only offline surfaces are part of the current parity contract.
@@ -49,12 +49,14 @@ apps/web/messages/
   en.json                       # exact English key parity
 apps/web/src/i18n/
   config.ts                     # locales, default, cookie name, validation/mapping
-  request.ts                    # request-scoped locale and selected messages
+  request.ts                    # request-scoped locale (explicit for prerendered routes, else cookie) and messages
+  static-locale.ts              # locale from the internal [locale] segment of prerendered routes
   client-message-scopes.ts      # per-route client message namespaces and pickMessages
   scoped-messages-provider.tsx  # server provider that sends one scope's messages to the browser
   locale-switcher.tsx           # accessible cookie + refresh behavior
 apps/web/src/types/next-intl.d.ts # AppConfig Locale/Messages augmentation
-apps/web/src/app/layout.tsx    # resolved lang and provider
+apps/web/src/app/(app)/layout.tsx    # cookie-resolved lang and provider
+apps/web/src/app/[locale]/layout.tsx # prerendered /landing variants (ADR-0067)
 apps/web/src/app/manifest.ts   # localized description/lang
 ```
 

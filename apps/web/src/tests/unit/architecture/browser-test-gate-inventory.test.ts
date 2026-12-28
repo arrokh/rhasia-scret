@@ -18,7 +18,7 @@ const smokeSpecs = [
   "vault-archive-import.spec.ts",
 ] as const;
 const e2eSpecs = ["account-deletion.spec.ts", "encrypted-vault-workflows.spec.ts"] as const;
-const pwaSpecs = ["offline-pwa.spec.ts"] as const;
+const pwaSpecs = ["offline-pwa.spec.ts", "static-landing.spec.ts"] as const;
 const separatelyRunSpecs = ["navigation-performance.spec.ts"] as const;
 
 const browserTestDirectory = resolve(process.cwd(), "src/tests/browser");

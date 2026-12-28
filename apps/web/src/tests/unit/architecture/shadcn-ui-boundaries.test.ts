@@ -39,7 +39,7 @@ describe("shadcn/ui design-system boundaries", () => {
   });
 
   it("keeps shared navigation, Query state, and the sticky footer at the application root", () => {
-    const layout = readFileSync(join(sourceRoot, "app/layout.tsx"), "utf8");
+    const layout = readFileSync(join(sourceRoot, "shared/presentation/app-document.tsx"), "utf8");
     const appUi = readFileSync(join(sourceRoot, "shared/presentation/app-ui.tsx"), "utf8");
     expect(layout).toContain("<QueryProvider>");
     expect(layout).toContain("<AppFooter />");
@@ -51,13 +51,13 @@ describe("shadcn/ui design-system boundaries", () => {
 
   it("keeps protected page headers consistent and avoids redundant text navigation", () => {
     const protectedPages = [
-      "app/vaults/page.tsx",
-      "app/vaults/accounts/new/page.tsx",
-      "app/vaults/recovery/page.tsx",
-      "app/vaults/manage/page.tsx",
-      "app/vaults/manage/new/page.tsx",
-      "app/vaults/manage/[vaultId]/page.tsx",
-      "app/vaults/invitations/redeem/page.tsx",
+      "app/(app)/vaults/page.tsx",
+      "app/(app)/vaults/accounts/new/page.tsx",
+      "app/(app)/vaults/recovery/page.tsx",
+      "app/(app)/vaults/manage/page.tsx",
+      "app/(app)/vaults/manage/new/page.tsx",
+      "app/(app)/vaults/manage/[vaultId]/page.tsx",
+      "app/(app)/vaults/invitations/redeem/page.tsx",
     ];
     const frame = readFileSync(join(sourceRoot, "modules/vault-management/presentation/vault-page-frame.tsx"), "utf8");
     expect(frame).toContain("<PageHeader");

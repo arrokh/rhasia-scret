@@ -24,6 +24,11 @@
       "openLocalVault": "Open Local Vault",
       "openOffline": "Open offline snapshot"
     },
+    "notFound": {
+      "title": "Page not found",
+      "description": "This address does not exist or has moved.",
+      "home": "Back to home"
+    },
     "contextualHelp": {
       "open": "Open guide: {topic}",
       "close": "Close guide",

@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import Loading from "@/app/loading";
-import VaultManagementLoading from "@/app/vaults/manage/loading";
-import VaultsLoading from "@/app/vaults/loading";
+import Loading from "@/app/(app)/loading";
+import VaultManagementLoading from "@/app/(app)/vaults/manage/loading";
+import VaultsLoading from "@/app/(app)/vaults/loading";
 import {
   ActionLoadingPlaceholder,
   FormLoadingPlaceholder,

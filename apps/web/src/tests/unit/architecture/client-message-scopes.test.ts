@@ -8,7 +8,17 @@ import { CLIENT_MESSAGE_SCOPES, pickMessages, type ClientMessageScope } from "..
 const root = process.cwd();
 const sourceRoot = join(root, "src");
 const appRoot = join(sourceRoot, "app");
-const rootConventionFiles = ["layout.tsx", "page.tsx", "loading.tsx", "global-error.tsx", "manifest.ts"];
+/** The request-rendered app and the prerendered landing variants (ADR-0067) each have their own root layout. */
+const routeRoots = ["(app)", "[locale]"];
+const rootLayouts = routeRoots.map((routeRoot) => join(appRoot, routeRoot, "layout.tsx"));
+const rootConventionFiles = [
+  ...rootLayouts,
+  join(appRoot, "(app)", "page.tsx"),
+  join(appRoot, "(app)", "loading.tsx"),
+  join(appRoot, "global-error.tsx"),
+  join(appRoot, "global-not-found.tsx"),
+  join(appRoot, "manifest.ts"),
+];
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -155,9 +165,19 @@ function minimal(namespaces: readonly string[]): string[] {
     .sort();
 }
 
+function pageSegments(): { scope: string; directory: string }[] {
+  return routeRoots.flatMap((routeRoot) =>
+    readdirSync(join(appRoot, routeRoot), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => ({ scope: entry.name, directory: join(appRoot, routeRoot, entry.name) }))
+      .filter(({ directory }) => sourceFiles(directory).some((path) => path.endsWith("/page.tsx"))),
+  );
+}
+
 function scopeEntries(scope: ClientMessageScope): string[] {
-  if (scope === "root") return rootConventionFiles.map((file) => join(appRoot, file)).filter(existsSync);
-  return sourceFiles(join(appRoot, scope));
+  if (scope === "root") return rootConventionFiles.filter(existsSync);
+  const segment = pageSegments().find((candidate) => candidate.scope === scope);
+  return segment ? sourceFiles(segment.directory) : [];
 }
 
 function namespaceExists(namespace: string): boolean {
@@ -191,22 +211,17 @@ describe("client message scopes", () => {
   });
 
   it("keeps every page segment under a scoped provider and every scope mapped to a segment", () => {
-    const segments = readdirSync(appRoot, { withFileTypes: true })
-      .filter(
-        (entry) =>
-          entry.isDirectory() && sourceFiles(join(appRoot, entry.name)).some((path) => path.endsWith("/page.tsx")),
-      )
-      .map((entry) => entry.name)
-      .sort();
-    const missingProvider = segments.filter((segment) => {
-      const layout = join(appRoot, segment, "layout.tsx");
-      return (
-        !existsSync(layout) || !readFileSync(layout, "utf8").includes(`<ScopedMessagesProvider scope="${segment}">`)
-      );
+    const segments = pageSegments();
+    const missingProvider = segments.filter(({ scope, directory }) => {
+      const layout = join(directory, "layout.tsx");
+      return !existsSync(layout) || !readFileSync(layout, "utf8").includes(`<ScopedMessagesProvider scope="${scope}">`);
     });
     expect(missingProvider).toEqual([]);
-    expect(scopes.filter((scope) => scope !== "root").sort()).toEqual(segments);
-    expect(readFileSync(join(appRoot, "layout.tsx"), "utf8")).toContain('<ScopedMessagesProvider scope="root">');
+    expect(scopes.filter((scope) => scope !== "root").sort()).toEqual(segments.map(({ scope }) => scope).sort());
+    for (const layout of rootLayouts) expect(readFileSync(layout, "utf8")).toContain("<AppDocument");
+    expect(readFileSync(join(sourceRoot, "shared/presentation/app-document.tsx"), "utf8")).toContain(
+      '<ScopedMessagesProvider scope="root">',
+    );
   });
 
   it("picks nested namespace paths without copying unrelated siblings", () => {

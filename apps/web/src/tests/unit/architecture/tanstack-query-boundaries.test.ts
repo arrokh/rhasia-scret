@@ -48,16 +48,23 @@ describe("TanStack Query boundaries", () => {
       "utf8",
     );
 
-    const layout = readFileSync(join(sourceRoot, "app/layout.tsx"), "utf8");
+    const layout = readFileSync(join(sourceRoot, "shared/presentation/app-document.tsx"), "utf8");
+    const rootLayouts = ["app/(app)/layout.tsx", "app/[locale]/layout.tsx"].map((path) =>
+      readFileSync(join(sourceRoot, path), "utf8"),
+    );
 
     expect(provider).not.toContain("@/modules/sync");
     expect(provider).toContain("<Fragment key={session.epoch}>");
     expect(provider).toContain("client: createQueryClient()");
+    for (const rootLayout of rootLayouts) {
+      for (const chrome of ["<BrowserSessionRefresh />", "<ServiceWorkerRegistration />", "<OfflineAccessPrompt />"]) {
+        expect(rootLayout).toContain(chrome);
+      }
+      expect(rootLayout).toContain("chrome={chrome}");
+    }
     for (const persistentRoot of [
-      "<BrowserSessionRefresh />",
+      "{chrome}",
       "<BrowserAnalyticsBootstrap configuration={browserAnalyticsConfiguration} />",
-      "<ServiceWorkerRegistration />",
-      "<OfflineAccessPrompt />",
       "<NavigationProgress />",
     ]) {
       expect(layout.indexOf(persistentRoot)).toBeGreaterThanOrEqual(0);
@@ -71,8 +78,8 @@ describe("TanStack Query boundaries", () => {
 
   it("keeps authentication callback pages query-free while preserving their redemption mount", () => {
     const provider = readFileSync(join(sourceRoot, "shared/presentation/query-provider.tsx"), "utf8");
-    const webCallback = readFileSync(join(sourceRoot, "app/auth/confirm/page.tsx"), "utf8");
-    const pwaCallback = readFileSync(join(sourceRoot, "app/auth/pwa-confirm/page.tsx"), "utf8");
+    const webCallback = readFileSync(join(sourceRoot, "app/(app)/auth/confirm/page.tsx"), "utf8");
+    const pwaCallback = readFileSync(join(sourceRoot, "app/(app)/auth/pwa-confirm/page.tsx"), "utf8");
     const confirmation = readFileSync(
       join(sourceRoot, "modules/identity/presentation/magic-link-confirmation.tsx"),
       "utf8",
@@ -107,7 +114,7 @@ describe("TanStack Query boundaries", () => {
   });
 
   it("installs one root provider without persistence", () => {
-    const layout = readFileSync(join(sourceRoot, "app/layout.tsx"), "utf8");
+    const layout = readFileSync(join(sourceRoot, "shared/presentation/app-document.tsx"), "utf8");
     const provider = readFileSync(join(sourceRoot, "shared/presentation/query-provider.tsx"), "utf8");
 
     expect(layout).toContain("<QueryProvider>");
