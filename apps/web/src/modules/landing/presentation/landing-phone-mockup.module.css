@@ -1,0 +1,53 @@
+/* One source of phone size: the 3D camera is fitted to this box, and the poster fills it. */
+.phoneBodyBox {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  height: calc(var(--landing-phone-body-height-ratio) * 100%);
+  aspect-ratio: var(--landing-phone-body-aspect);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.phoneScreenStack {
+  position: relative;
+  width: 390px;
+  height: 844px;
+  overflow: hidden;
+}
+
+.phoneScreenTransition,
+.phoneScreenEntry {
+  position: absolute;
+  inset: 0;
+}
+
+.phoneScreenTransition {
+  opacity: 1;
+  visibility: visible;
+}
+
+.phoneScreenTransition[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fallbackScene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  perspective: 1400px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phoneScreenTransition,
+  .phoneScreenEntry {
+    transition: none;
+    animation: none;
+  }
+}

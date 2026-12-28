@@ -47,8 +47,9 @@
   display: flex;
 }
 
+/* The header actions form one compact peer group: keep the locale trigger on the 40px tier. */
 .locale :global([data-slot="dropdown-menu-trigger"]) {
-  min-height: 3rem;
+  min-height: 2.5rem;
 }
 
 @media (min-width: 46rem) {
@@ -71,9 +72,9 @@
   }
 
   .locale :global([data-slot="dropdown-menu-trigger"]) {
-    width: 3rem;
-    min-width: 3rem;
-    height: 3rem;
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
     padding: 0;
   }
 

@@ -32,6 +32,8 @@ vi.mock("@/modules/landing/presentation/landing-phone-mockup", () => ({
     callbacks.onUnlockComplete = onUnlockComplete;
     return null;
   },
+}));
+vi.mock("@/modules/landing/presentation/landing-device-showcase", () => ({
   LandingDeviceShowcase: ({
     progress,
     onReady,

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { AppPage, PageHeader, SurfaceCard } from "@/shared/presentation/app-ui";
 import { useLandingPhoneClock } from "./landing-phone-clock";
 import { landingFlowConfig } from "./landing-flow.config";
-import styles from "./landing-desktop-scene.module.css";
+import styles from "./landing-phone-screen.module.css";
 
 const PERSONAL_VAULT_ID = "landing-preview-personal";
 

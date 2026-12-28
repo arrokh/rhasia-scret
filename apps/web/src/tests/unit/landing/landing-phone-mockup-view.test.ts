@@ -3,7 +3,8 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LandingPhoneMockup, type LandingPhoneView } from "@/modules/landing/presentation/landing-phone-mockup";
+import { LandingPhoneMockup } from "@/modules/landing/presentation/landing-phone-mockup";
+import type { LandingPhoneView } from "@/modules/landing/presentation/landing-flow.config";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -64,10 +65,12 @@ describe("LandingPhoneMockup screen transitions", () => {
     root = createRoot(testContainer);
 
     await render("accounts");
-    await act(async () => {
-      await vi.waitFor(() =>
-        expect(testContainer.querySelector('[data-landing-phone-screen="accounts"]')).not.toBeNull(),
-      );
+    // The 3D chunks load lazily, so let React flush each state update between polls.
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(testContainer.querySelector('[data-landing-phone-screen="accounts"]')).not.toBeNull();
     });
 
     const screenStack = testContainer.querySelector<HTMLElement>("[data-landing-phone-screen-stack]");

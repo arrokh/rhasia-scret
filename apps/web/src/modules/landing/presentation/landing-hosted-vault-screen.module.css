@@ -1,0 +1,237 @@
+.phoneUi {
+  position: relative;
+  display: flex;
+  width: 390px;
+  height: 844px;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-manrope), sans-serif;
+  text-align: left;
+}
+
+.phoneUi[data-device-kind="tablet"] {
+  width: 1024px;
+  height: 768px;
+}
+
+.phoneUi[data-device-kind="laptop"] {
+  width: 1440px;
+  height: 876px;
+}
+
+.phoneStatusBar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  height: 38px;
+  flex: 0 0 38px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 24px 0;
+  color: #171d22;
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.phoneStatusIcons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.phoneSignal {
+  display: flex;
+  height: 12px;
+  align-items: end;
+  gap: 2px;
+}
+.phoneSignal i {
+  width: 3px;
+  border-radius: 2px;
+  background: #273039;
+}
+.phoneSignal i:nth-child(1) {
+  height: 4px;
+}
+.phoneSignal i:nth-child(2) {
+  height: 6px;
+}
+.phoneSignal i:nth-child(3) {
+  height: 9px;
+}
+.phoneSignal i:nth-child(4) {
+  height: 11px;
+}
+.phoneBattery {
+  position: relative;
+  width: 19px;
+  height: 10px;
+  border: 1.5px solid #273039;
+  border-radius: 3px;
+}
+.phoneBattery::before {
+  position: absolute;
+  inset: 1.5px 3px 1.5px 1.5px;
+  border-radius: 1px;
+  background: #3d7452;
+  content: "";
+}
+.phoneBattery::after {
+  position: absolute;
+  top: 2px;
+  right: -3.5px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 2px 2px 0;
+  background: #273039;
+  content: "";
+}
+
+.phoneUi[data-device-kind="tablet"] .phoneStatusBar {
+  height: 34px;
+  flex-basis: 34px;
+  padding: 8px 30px 0;
+  font-size: 13px;
+}
+
+.browserToolbar {
+  z-index: 4;
+  display: flex;
+  height: 64px;
+  flex: 0 0 64px;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0 1.2rem;
+  border-bottom: 1px solid #e2ddd5;
+  background: #f2eee8;
+  color: #56616b;
+}
+
+.browserWindowDots,
+.browserNavigation {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.browserWindowDots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d06c5d;
+}
+
+.browserWindowDots i:nth-child(2) {
+  background: #e6b54b;
+}
+
+.browserWindowDots i:nth-child(3) {
+  background: #65a773;
+}
+
+.browserNavigation svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+.browserAddress {
+  display: flex;
+  min-width: 0;
+  height: 38px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  border: 1px solid #e0dbd3;
+  border-radius: 0.75rem;
+  background: #fffcf7;
+  color: #53606a;
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.browserAddress svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  color: #43815b;
+}
+
+.phoneNotch {
+  position: absolute;
+  z-index: 8;
+  top: 5px;
+  left: 50%;
+  display: flex;
+  width: 88px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: #090b0d;
+  transform: translateX(-50%);
+}
+.phoneNotch span {
+  width: 31px;
+  height: 4px;
+  border-radius: 999px;
+  background: #25292c;
+}
+.phoneNotch i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid #192024;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #32556a 0 20%, #07090a 55%);
+}
+
+.phoneScreenViewport {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--background);
+  scrollbar-width: none;
+}
+.phoneScreenViewport::-webkit-scrollbar {
+  display: none;
+}
+.phoneScreenContent {
+  min-height: 100%;
+}
+.phoneScreenContent[inert] :global(:focus) {
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.phoneTargetCue {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgb(229 167 46 / 18%);
+}
+.phoneAppPage {
+  min-height: 0 !important;
+  max-width: none !important;
+  padding: 1rem 0.75rem !important;
+}
+
+.phoneUi[data-device-kind="tablet"] .phoneAppPage {
+  width: 100%;
+  max-width: min(100%, 52rem) !important;
+  margin-inline: auto;
+  padding: 1.2rem 1.35rem !important;
+}
+
+.phoneUi[data-device-kind="laptop"] .phoneAppPage {
+  width: 100%;
+  max-width: min(100%, 68rem) !important;
+  margin-inline: auto;
+  padding: 1.25rem 1.6rem !important;
+}

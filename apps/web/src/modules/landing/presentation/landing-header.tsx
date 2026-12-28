@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Cloud, Laptop } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,21 +15,12 @@ import {
 import { LocaleSwitcher } from "@/i18n/locale-switcher";
 import type { LandingSceneStep } from "./landing-flow.config";
 import styles from "./landing-header.module.css";
+import { landingVaultChoices } from "./landing-vault-choices";
 
 type LandingHeaderProps = {
   githubLabel: string;
   sceneStep: LandingSceneStep;
 };
-
-const vaultChoices = [
-  { href: "/local?from=landing", Icon: Laptop, labelKey: "localVault", buttonClassName: undefined },
-  {
-    href: "/sign-in",
-    Icon: Cloud,
-    labelKey: "hostedVault",
-    buttonClassName: "bg-[#1b252c] text-card hover:bg-[#2b3a44] active:bg-[#11181d]",
-  },
-] as const;
 
 export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
@@ -70,8 +61,8 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
         </Link>
         <div className={styles.actions}>
           <div className={styles.wideCtas}>
-            {vaultChoices.map(({ href, Icon, labelKey, buttonClassName }) => (
-              <Button key={href} asChild className={buttonClassName}>
+            {landingVaultChoices.map(({ href, Icon, labelKey }) => (
+              <Button key={href} asChild variant="ghost" size="sm">
                 <Link href={href}>
                   <Icon aria-hidden="true" />
                   {landingT(labelKey)}
@@ -82,7 +73,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
           <div className={styles.narrowCta}>
             <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <Button type="button" className="gap-1 px-3">
+                <Button type="button" variant="ghost" size="sm">
                   {t("start")}
                   <ChevronDown className="size-4" aria-hidden="true" />
                 </Button>
@@ -94,7 +85,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
                 aria-label={t("startMenu")}
                 className="w-auto min-w-56 rounded-md border-border bg-popover p-2 shadow-card"
               >
-                {vaultChoices.map(({ href, Icon, labelKey }) => (
+                {landingVaultChoices.map(({ href, Icon, labelKey }) => (
                   <DropdownMenuItem key={href} asChild className="min-h-11 px-3 text-sm font-bold">
                     <Link href={href}>
                       <Icon aria-hidden="true" />
@@ -105,7 +96,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button asChild variant="ghost" size="icon">
+          <Button asChild variant="ghost" size="icon-sm">
             <a
               href="https://github.com/arrokh/rhasia-scret"
               target="_blank"

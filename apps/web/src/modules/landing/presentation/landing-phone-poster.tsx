@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import layout from "./landing-poster-layout.json";
-import styles from "./landing-desktop-scene.module.css";
+import styles from "./landing-phone-poster.module.css";
+import screenStyles from "./landing-phone-screen.module.css";
 
 const { phone, showcase } = layout;
 
@@ -77,7 +78,7 @@ export function LandingPhonePoster({ children, onImageError }: { children: React
         />
       </picture>
       <div className={styles.phonePosterScreen} style={posterScreenStyle} data-landing-phone-poster-screen>
-        <div className={`${styles.phoneScreenFrame} ${styles.phonePosterScreenContent}`}>{children}</div>
+        <div className={`${screenStyles.phoneScreenFrame} ${styles.phonePosterScreenContent}`}>{children}</div>
       </div>
     </div>
   );

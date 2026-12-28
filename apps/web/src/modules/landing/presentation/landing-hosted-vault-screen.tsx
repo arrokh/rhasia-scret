@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, LockKeyhole, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { LandingDeviceKind, LandingPhoneView } from "./landing-phone-mockup";
+import type { LandingDeviceKind, LandingPhoneView } from "./landing-flow.config";
 import {
   AuthenticatorAccountCreator,
   PersonalVaultAccounts,
@@ -20,7 +20,7 @@ import {
 import type { BrowserVaultParticipant } from "@/modules/vault-membership";
 import { AppPage, PageHeader, SurfaceCard } from "@/shared/presentation/app-ui";
 import { useLandingPhoneClock } from "./landing-phone-clock";
-import styles from "./landing-experience.module.css";
+import styles from "./landing-hosted-vault-screen.module.css";
 
 const PERSONAL_VAULT_ID = "landing-preview-personal";
 const SHARED_VAULT_ID = "landing-preview-shared";

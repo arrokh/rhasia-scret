@@ -1,0 +1,190 @@
+.initialPhone,
+.deviceShowcase {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: opacity;
+  transition: opacity 360ms ease;
+}
+
+.initialPhone {
+  --landing-device-ease: linear(
+    0 0%,
+    0.00116 5%,
+    0.00856 10%,
+    0.02661 15%,
+    0.05792 20%,
+    0.10352 25%,
+    0.16308 30%,
+    0.23517 35%,
+    0.31744 40%,
+    0.40687 45%,
+    0.5 50%,
+    0.59313 55%,
+    0.68256 60%,
+    0.76483 65%,
+    0.83692 70%,
+    0.89648 75%,
+    0.94208 80%,
+    0.97339 85%,
+    0.99144 90%,
+    0.99884 95%,
+    1 100%
+  );
+  position: fixed;
+  z-index: 2;
+  pointer-events: none;
+  /* The journey script moves the phone with the individual `translate` property, which composes with `transform: scale`. */
+  will-change: opacity, transform, translate;
+  transform: scale(1);
+  transform-origin: center;
+  transition:
+    opacity 360ms ease,
+    transform var(--landing-showcase-expansion-duration, 950ms) var(--landing-device-ease);
+}
+
+/* Move the shared viewport without resizing either renderer during a state change. */
+.initialPhone > .phoneScene {
+  translate: 0 0;
+  transition: translate var(--landing-showcase-expansion-duration, 950ms) var(--landing-device-ease);
+}
+
+.initialPhone:is(
+    [data-scene-step="locked"],
+    [data-scene-step="unlocking"],
+    [data-scene-step="unlocked"],
+    [data-scene-step="contracting"]
+  )
+  > .phoneScene {
+  translate: 0 calc(var(--landing-header-height, calc(4.0625rem + env(safe-area-inset-top))) / 2);
+}
+
+.initialPhone[data-device-scale="showcase"] {
+  transform: scale(0.52);
+}
+
+.initialPhone[data-scene-step="leaving"] {
+  transition:
+    opacity 360ms ease,
+    transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
+      var(--landing-device-departure-delay, 300ms),
+    translate var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
+      var(--landing-device-departure-delay, 300ms);
+}
+
+.initialPhone[data-scene-step="returning"] {
+  transition:
+    opacity 360ms ease,
+    transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease),
+    translate var(--landing-device-transition-duration, 800ms) var(--landing-device-ease);
+}
+
+.initialPhone[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deviceShowcase {
+  position: fixed;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deviceShowcase[data-visible="true"] {
+  opacity: 1;
+}
+
+.showcaseFallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 3rem;
+  pointer-events: none;
+}
+
+.phoneScene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.phoneScene[data-layout="scene"] {
+  touch-action: pan-y;
+}
+
+.phoneScene[data-layout="showcase"] {
+  touch-action: pan-y;
+}
+
+.phoneBodyBounds {
+  position: absolute;
+  pointer-events: none;
+}
+
+.phoneCanvasHost {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+/* The 3D layers fade in over the poster, which stays underneath until the fade is done. */
+.phoneCanvasHost[data-reveal="pending"] {
+  opacity: 0;
+}
+
+.phoneCanvasHost[data-reveal="fading"] {
+  opacity: 1;
+  transition: opacity 240ms ease-out;
+}
+
+.phoneWebglCanvas,
+.phoneCss3dLayer {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: visible !important;
+}
+
+.phoneWebglCanvas {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.phoneCss3dLayer {
+  z-index: 2;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .initialPhone[data-scene-step="leaving"] > .phoneScene {
+    transition: transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
+      var(--landing-device-departure-delay, 300ms);
+  }
+
+  .initialPhone[data-scene-step="returning"] > .phoneScene {
+    transition: transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease);
+  }
+
+  .showcaseFallback {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phoneCanvasHost[data-reveal="fading"] {
+    transition: none;
+  }
+
+  .initialPhone[data-scene-step],
+  .deviceShowcase {
+    transition: none;
+  }
+
+  .initialPhone[data-scene-step] > .phoneScene {
+    transition: none;
+  }
+}

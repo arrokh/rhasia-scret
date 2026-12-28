@@ -1,0 +1,24 @@
+.phoneStoryConnector {
+  position: fixed;
+  z-index: 22;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.phoneStoryConnector path {
+  fill: none;
+  stroke: #c88717;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+
+.phoneStoryConnector circle {
+  fill: #fffdf9;
+  stroke: #c88717;
+  stroke-width: 1.6;
+  opacity: 0.8;
+}

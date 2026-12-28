@@ -1,22 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent as ReactTransitionEvent } from "react";
-import { Cloud, Laptop } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { AppFooterContent } from "@/shared/presentation/app-ui";
-import { LandingDeviceShowcase, LandingPhoneMockup } from "./landing-phone-mockup";
+import { LandingDeviceShowcase } from "./landing-device-showcase";
+import { LandingPhoneMockup } from "./landing-phone-mockup";
 import { LandingJourney } from "./landing-journey";
 import { LandingHeader } from "./landing-header";
 import { LandingPhoneStoryProvider, useLandingPhoneStory, useLandingPhoneStoryStarted } from "./landing-phone-story";
 import { landingFlowConfig, type LandingSceneStep } from "./landing-flow.config";
+import { isProcessingStep, useLandingIntroInput } from "./use-landing-intro-input";
 import { LANDING_CONTRACTION_PHONE_SETTLE_MS, getLandingStepDeadlineMs } from "./landing-step-deadlines";
-import styles from "./landing-desktop-scene.module.css";
+import { landingVaultChoices } from "./landing-vault-choices";
+// Hero elements combine an experience class with an intro class. Set each property in only one of the two modules,
+// so the order in which the stylesheets load never decides the layout.
+import introStyles from "./landing-intro-scene.module.css";
+import stageStyles from "./landing-device-stage.module.css";
 import experienceStyles from "./landing-experience.module.css";
 
-const { durationsMs, input, processingStates, states, transitions, unlockDemo } = landingFlowConfig.intro;
+const { durationsMs, states, transitions, unlockDemo } = landingFlowConfig.intro;
 const initialPhoneView = landingFlowConfig.journey.steps[0]?.phoneView ?? "accounts";
 const sceneTimingStyle = {
   "--landing-showcase-expansion-duration": `${durationsMs.showcaseExpansion}ms`,
@@ -26,14 +31,6 @@ const sceneTimingStyle = {
 
 function getSceneTransition(from: LandingSceneStep, trigger: string) {
   return transitions.find((transition) => transition.from === from && transition.trigger === trigger)?.to;
-}
-
-function isProcessingStep(step: LandingSceneStep) {
-  return input.ignoreDuringProcessing && processingStates.includes(step);
-}
-
-function isInputExemptTarget(target: EventTarget | null) {
-  return target instanceof Element && target.closest("[data-landing-input-exempt]") !== null;
 }
 
 export function LandingExperience() {
@@ -56,9 +53,6 @@ function LandingExperienceContent() {
   const sceneSectionRef = useRef<HTMLElement | null>(null);
   const sceneStepRef = useRef<LandingSceneStep>(landingFlowConfig.intro.initialState);
   const showcaseReadyRef = useRef(false);
-  const wheelGestureActiveRef = useRef(false);
-  const wheelGestureDirectionRef = useRef<number | null>(null);
-  const wheelGestureReleaseTimerRef = useRef<number | null>(null);
   const sceneStepTimerRef = useRef<number | null>(null);
   const t = useTranslations("Home.landing");
   const journeyT = useTranslations("Home.landing.journey");
@@ -253,218 +247,13 @@ function LandingExperienceContent() {
     setShowcaseTargetProgress(0.5);
   }, [setSceneStepValue]);
 
-  useEffect(() => {
-    const sceneSection = sceneSectionRef.current;
-    const isTransitioning = () => isProcessingStep(sceneStepRef.current);
-    const isAtTop = () => window.scrollY <= 1;
-    const getKeyboardDirection = (event: KeyboardEvent) => {
-      const matchesKey = (key: string) => (key === "Space" ? event.key === " " : event.key === key);
-      if (input.forwardKeys.some(matchesKey)) return 1;
-      if (input.backwardKeys.some(matchesKey)) return -1;
-      return 0;
-    };
-    const isInteractiveKeyboardTarget = (event: KeyboardEvent) => {
-      if (!(event.target instanceof Element)) return false;
-      if (
-        event.target.closest(
-          "input, select, textarea, [role=textbox], [role=combobox], [role=searchbox], [role=spinbutton], [role=menu], [role=menubar], [contenteditable]:not([contenteditable='false'])",
-        )
-      )
-        return true;
-      if (
-        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-        event.target.closest("[data-slot=dropdown-menu-trigger]")
-      )
-        return true;
-      return event.key === " " && event.target.closest("button, a, [role=button], [role=link]") !== null;
-    };
-    const scrollableContentSelector = '[data-landing-intro-scroll], [data-landing-phone-guide="mobile"]';
-    const canScrollContentInDirection = (target: EventTarget | null, direction: number) => {
-      if (!(target instanceof Element)) return false;
-      const scrollContainer = target.closest<HTMLElement>(scrollableContentSelector);
-      if (!scrollContainer) return false;
-      if (direction > 0) {
-        return scrollContainer.scrollTop + scrollContainer.clientHeight < scrollContainer.scrollHeight - 1;
-      }
-      return scrollContainer.scrollTop > 1;
-    };
-    let touchStartY: number | null = null;
-    let touchStartAtTop = false;
-    let touchGestureActive = false;
-    let touchScrollContainer: HTMLElement | null = null;
-    const resetTouchGesture = () => {
-      touchStartY = null;
-      touchStartAtTop = false;
-      touchGestureActive = false;
-      touchScrollContainer = null;
-    };
-    const releaseWheelGestureSoon = () => {
-      if (wheelGestureReleaseTimerRef.current !== null) {
-        window.clearTimeout(wheelGestureReleaseTimerRef.current);
-      }
-      wheelGestureReleaseTimerRef.current = window.setTimeout(() => {
-        wheelGestureActiveRef.current = false;
-        wheelGestureDirectionRef.current = null;
-        wheelGestureReleaseTimerRef.current = null;
-      }, input.wheelGestureReleaseMs);
-    };
-    const noteWheelGesture = (direction: number) => {
-      const alreadyActiveInDirection = wheelGestureActiveRef.current && wheelGestureDirectionRef.current === direction;
-      if (!alreadyActiveInDirection) {
-        wheelGestureActiveRef.current = true;
-        wheelGestureDirectionRef.current = direction;
-      }
-      releaseWheelGestureSoon();
-      return alreadyActiveInDirection;
-    };
-    const noteWheelGestureDuringTransition = (direction: number) => {
-      wheelGestureActiveRef.current = true;
-      wheelGestureDirectionRef.current = direction;
-      releaseWheelGestureSoon();
-    };
-    const blockProcessingInput = (event: Event) => {
-      if (!isTransitioning() || isInputExemptTarget(event.target)) return;
-      if (event.type === "keydown") {
-        const keyboardEvent = event as KeyboardEvent;
-        if (getKeyboardDirection(keyboardEvent) === 0 || isInteractiveKeyboardTarget(keyboardEvent)) return;
-      }
-      if (event.type === "touchstart" || event.type === "touchend" || event.type === "touchcancel") {
-        resetTouchGesture();
-      }
-      if (event.type === "scroll" && window.scrollY > 1) {
-        window.scrollTo({ top: 0, behavior: "instant" });
-      }
-      if (event.type === "wheel") {
-        const wheelEvent = event as WheelEvent;
-        if (wheelEvent.deltaY !== 0) noteWheelGestureDuringTransition(wheelEvent.deltaY > 0 ? 1 : -1);
-      }
-      if (event.cancelable) event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    const blockedEvents = [
-      "keydown",
-      "pointerdown",
-      "pointerup",
-      "pointermove",
-      "mousedown",
-      "mouseup",
-      "mousemove",
-      "click",
-      "auxclick",
-      "dblclick",
-      "contextmenu",
-      "dragstart",
-      "wheel",
-      "touchstart",
-      "touchmove",
-      "touchend",
-      "touchcancel",
-      "scroll",
-    ];
-
-    const handleWheel = (event: WheelEvent) => {
-      if (event.deltaY === 0) return;
-      const direction = event.deltaY > 0 ? 1 : -1;
-      if (canScrollContentInDirection(event.target, direction)) return;
-      const currentStep = sceneStepRef.current;
-      if (currentStep === "settled" && (direction > 0 || !isAtTop())) {
-        noteWheelGesture(direction);
-        return;
-      }
-      event.preventDefault();
-      if (noteWheelGesture(direction) || isTransitioning()) return;
-      if (direction > 0) {
-        if (currentStep !== "settled") triggerNextStep();
-        return;
-      }
-      triggerPreviousStep();
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isInputExemptTarget(event.target)) return;
-      const direction = getKeyboardDirection(event);
-      if (direction === 0 || isInteractiveKeyboardTarget(event)) return;
-      if (canScrollContentInDirection(event.target, direction)) return;
-      const currentStep = sceneStepRef.current;
-      if (currentStep === "settled" && (direction > 0 || !isAtTop())) return;
-      event.preventDefault();
-      if (event.repeat || isTransitioning()) return;
-      if (direction > 0) {
-        if (currentStep !== "settled") triggerNextStep();
-        return;
-      }
-      triggerPreviousStep();
-    };
-
-    const handleTouchStart = (event: TouchEvent) => {
-      touchStartY = event.touches[0]?.clientY ?? null;
-      touchStartAtTop = isAtTop();
-      touchGestureActive = false;
-      touchScrollContainer =
-        event.target instanceof Element ? event.target.closest<HTMLElement>(scrollableContentSelector) : null;
-    };
-    const handleTouchMove = (event: TouchEvent) => {
-      if (touchStartY === null) return;
-      const currentY = event.touches[0]?.clientY;
-      if (currentY === undefined) return;
-      const deltaY = touchStartY - currentY;
-      if (Math.abs(deltaY) < input.touchThresholdPx) return;
-      const direction = deltaY > 0 ? 1 : -1;
-      if (touchScrollContainer && canScrollContentInDirection(touchScrollContainer, direction)) return;
-      const currentStep = sceneStepRef.current;
-      const isBackwardAtTop = currentStep === "settled" && deltaY < 0 && touchStartAtTop && isAtTop();
-      if (currentStep === "settled" && !isBackwardAtTop) return;
-      event.preventDefault();
-      if (touchGestureActive) return;
-      touchGestureActive = true;
-      if (isTransitioning()) return;
-      if (direction > 0) {
-        if (currentStep !== "settled") triggerNextStep();
-        return;
-      }
-      triggerPreviousStep();
-    };
-    const handleTouchEnd = () => resetTouchGesture();
-    const handleFocusIn = (event: FocusEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node) || !sceneSection || sceneSection.contains(target)) return;
-      // Portaled menus and dialogs sit after the scene in the DOM but are not page content below the intro.
-      if (!sceneSection.closest("main")?.contains(target) || isInputExemptTarget(target)) return;
-      if (sceneSection.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) skipIntroToSettled();
-    };
-    const keepIntroAtTop = () => {
-      if (sceneStepRef.current !== "settled" && window.scrollY > 0) {
-        window.scrollTo({ top: 0, behavior: "instant" });
-      }
-    };
-
-    for (const eventName of blockedEvents) {
-      window.addEventListener(eventName, blockProcessingInput, { capture: true, passive: false });
-    }
-    window.addEventListener("wheel", handleWheel, { passive: false });
-    window.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: false });
-    window.addEventListener("touchend", handleTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
-    window.addEventListener("scroll", keepIntroAtTop, { passive: true });
-    window.addEventListener("focusin", handleFocusIn);
-    sceneSection?.setAttribute("data-input-ready", "true");
-    return () => {
-      for (const eventName of blockedEvents) {
-        window.removeEventListener(eventName, blockProcessingInput, true);
-      }
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
-      window.removeEventListener("touchend", handleTouchEnd);
-      window.removeEventListener("touchcancel", handleTouchEnd);
-      window.removeEventListener("scroll", keepIntroAtTop);
-      window.removeEventListener("focusin", handleFocusIn);
-      sceneSection?.setAttribute("data-input-ready", "false");
-    };
-  }, [skipIntroToSettled, triggerNextStep, triggerPreviousStep]);
+  useLandingIntroInput({
+    sceneSectionRef,
+    sceneStepRef,
+    triggerNextStep,
+    triggerPreviousStep,
+    skipIntroToSettled,
+  });
 
   // Fail-safe: a transition step that never reports completion is forced to finish shortly after its configured duration.
   useEffect(() => {
@@ -479,9 +268,6 @@ function LandingExperienceContent() {
 
   useEffect(() => {
     return () => {
-      if (wheelGestureReleaseTimerRef.current !== null) {
-        window.clearTimeout(wheelGestureReleaseTimerRef.current);
-      }
       if (sceneStepTimerRef.current !== null) window.clearTimeout(sceneStepTimerRef.current);
     };
   }, []);
@@ -509,7 +295,7 @@ function LandingExperienceContent() {
       <h1 className="sr-only">{t("title")}</h1>
       <div
         data-landing-primary-phone
-        className={styles.initialPhone}
+        className={stageStyles.initialPhone}
         data-visible={initialPhoneVisible}
         data-device-scale={primaryPhoneScale}
         data-scene-step={sceneStep}
@@ -531,7 +317,7 @@ function LandingExperienceContent() {
       </div>
       <div
         data-landing-device-showcase="true"
-        className={styles.deviceShowcase}
+        className={stageStyles.deviceShowcase}
         data-ready={showcaseReady}
         data-visible={
           showShowcase && showcaseReady && sceneStep !== "unlocking" && sceneStep !== "unlocked" && !storyStageStarted
@@ -553,7 +339,7 @@ function LandingExperienceContent() {
       </div>
       <section
         ref={sceneSectionRef}
-        className={styles.scenePage}
+        className={introStyles.scenePage}
         data-landing-desktop-scene="true"
         data-landing-phone-story-hero
         data-story-handoff={storyStageStarted}
@@ -563,11 +349,11 @@ function LandingExperienceContent() {
         aria-busy={sceneAnimating}
         aria-label={t("phone.hostedPreview")}
       >
-        <div className={styles.sceneStage}>
-          <div data-landing-phone-anchor="hero" className={styles.heroPhoneAnchor} aria-hidden="true" />
+        <div className={introStyles.sceneStage}>
+          <div data-landing-phone-anchor="hero" className={introStyles.heroPhoneAnchor} aria-hidden="true" />
 
           <div
-            className={styles.scrollCue}
+            className={introStyles.scrollCue}
             data-landing-scroll-cue="true"
             data-visible={scrollCueVisible}
             aria-hidden={!scrollCueVisible}
@@ -577,7 +363,7 @@ function LandingExperienceContent() {
           </div>
 
           <section
-            className={styles.heroOverlay}
+            className={introStyles.heroOverlay}
             data-landing-intro-scroll="true"
             data-visible={heroOnScreen}
             aria-hidden={!heroOnScreen}
@@ -585,38 +371,40 @@ function LandingExperienceContent() {
             tabIndex={0}
           >
             <p className={experienceStyles.eyebrow}>{t("eyebrow")}</p>
-            <p className={`${experienceStyles.heroTitle} ${styles.sceneHeroTitle}`} aria-hidden="true">
+            <p className={`${experienceStyles.heroTitle} ${introStyles.sceneHeroTitle}`} aria-hidden="true">
               {t("title")}
             </p>
-            <p className={`${experienceStyles.heroDescription} ${styles.sceneHeroDescription}`}>{t("description")}</p>
-            <div className={`${experienceStyles.heroActions} ${styles.sceneHeroActions}`}>
-              <div className={`${experienceStyles.heroButtonRow} ${styles.sceneHeroButtonRow}`}>
-                <Button asChild>
-                  <Link href="/local?from=landing">
-                    <Laptop aria-hidden="true" />
-                    {t("localVault")}
-                  </Link>
-                </Button>
-                <span className={experienceStyles.choiceSeparator}>{t("choiceSeparator")}</span>
-                <Button asChild className="bg-[#1b252c] text-card hover:bg-[#2b3a44] active:bg-[#11181d]">
-                  <Link href="/sign-in">
-                    <Cloud aria-hidden="true" />
-                    {t("hostedVault")}
-                  </Link>
-                </Button>
+            <p className={`${experienceStyles.heroDescription} ${introStyles.sceneHeroDescription}`}>
+              {t("description")}
+            </p>
+            <div className={`${experienceStyles.heroActions} ${introStyles.sceneHeroActions}`}>
+              <div className={`${experienceStyles.heroButtonRow} ${introStyles.sceneHeroButtonRow}`}>
+                {landingVaultChoices.map(({ href, Icon, labelKey, buttonClassName }, index) => (
+                  <Fragment key={href}>
+                    {index > 0 ? (
+                      <span className={experienceStyles.choiceSeparator}>{t("choiceSeparator")}</span>
+                    ) : null}
+                    <Button asChild className={buttonClassName}>
+                      <Link href={href}>
+                        <Icon aria-hidden="true" />
+                        {t(labelKey)}
+                      </Link>
+                    </Button>
+                  </Fragment>
+                ))}
               </div>
-              <p className={`${experienceStyles.hostedAccess} ${styles.sceneHostedAccess}`}>{t("hostedAccess")}</p>
+              <p className={`${experienceStyles.hostedAccess} ${introStyles.sceneHostedAccess}`}>{t("hostedAccess")}</p>
             </div>
           </section>
 
           <div
-            className={styles.sceneLoadingIndicator}
+            className={introStyles.sceneLoadingIndicator}
             data-visible={sceneAnimating}
             role="status"
             aria-label={commonT("processing")}
             aria-hidden={!sceneAnimating}
           >
-            <span className={styles.sceneLoadingSpinner} aria-hidden="true" />
+            <span className={introStyles.sceneLoadingSpinner} aria-hidden="true" />
             <span>{commonT("processing")}</span>
           </div>
         </div>
@@ -655,9 +443,9 @@ function LandingExperienceContent() {
 
 function ScrollArrow() {
   return (
-    <svg className={styles.scrollDoodle} viewBox="0 0 38 48" fill="none" aria-hidden="true">
+    <svg className={introStyles.scrollDoodle} viewBox="0 0 38 48" fill="none" aria-hidden="true">
       <path
-        className={styles.scrollDoodleArrow}
+        className={introStyles.scrollDoodleArrow}
         d="M19 4c-1 10-.2 20 0 31m-9-9c2.5 3 5.7 5.9 9 9 3-3.1 6-6.1 9.4-9.1"
       />
     </svg>
