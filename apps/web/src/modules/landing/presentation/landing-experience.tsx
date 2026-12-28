@@ -12,10 +12,11 @@ import { LandingJourney } from "./landing-journey";
 import { LandingHeader } from "./landing-header";
 import { LandingPhoneStoryProvider, useLandingPhoneStory, useLandingPhoneStoryStarted } from "./landing-phone-story";
 import { landingFlowConfig, type LandingSceneStep } from "./landing-flow.config";
+import { LANDING_CONTRACTION_PHONE_SETTLE_MS, getLandingStepDeadlineMs } from "./landing-step-deadlines";
 import styles from "./landing-desktop-scene.module.css";
 import experienceStyles from "./landing-experience.module.css";
 
-const { durationsMs, input, processingStates, states, transitions } = landingFlowConfig.intro;
+const { durationsMs, input, processingStates, states, transitions, unlockDemo } = landingFlowConfig.intro;
 const initialPhoneView = landingFlowConfig.journey.steps[0]?.phoneView ?? "accounts";
 const sceneTimingStyle = {
   "--landing-showcase-expansion-duration": `${durationsMs.showcaseExpansion}ms`,
@@ -113,7 +114,10 @@ function LandingExperienceContent() {
         completeReverseTransition();
         return;
       }
-      sceneStepTimerRef.current = window.setTimeout(completeReverseTransition, durationsMs.showcaseExpansion + 100);
+      sceneStepTimerRef.current = window.setTimeout(
+        completeReverseTransition,
+        durationsMs.showcaseExpansion + LANDING_CONTRACTION_PHONE_SETTLE_MS,
+      );
       return;
     }
     if (sceneStepRef.current === "leaving") {
@@ -127,6 +131,35 @@ function LandingExperienceContent() {
       if (nextStep) setSceneStepValue(nextStep);
     }
   }, [completeReverseTransition, setSceneStepValue]);
+
+  const forceCompleteStep = useCallback(
+    (step: LandingSceneStep) => {
+      if (step === "unlocking") {
+        handleUnlockComplete();
+        return;
+      }
+      if (step === "expanding") {
+        setShowInitialPhone(false);
+        setHeroVisible(true);
+        setShowcaseTargetProgress(0.5);
+        handleShowcaseTransitionComplete();
+        return;
+      }
+      if (step === "contracting") {
+        setShowInitialPhone(true);
+        setShowShowcase(false);
+        completeReverseTransition();
+        return;
+      }
+      if (step === "leaving") {
+        setShowcaseTargetProgress(1);
+        handleShowcaseTransitionComplete();
+        return;
+      }
+      if (step === "returning") handleShowcaseTransitionComplete();
+    },
+    [completeReverseTransition, handleShowcaseTransitionComplete, handleUnlockComplete],
+  );
 
   const triggerNextStep = useCallback(() => {
     const nextStep = sceneStepRef.current;
@@ -432,6 +465,17 @@ function LandingExperienceContent() {
       sceneSection?.setAttribute("data-input-ready", "false");
     };
   }, [skipIntroToSettled, triggerNextStep, triggerPreviousStep]);
+
+  // Fail-safe: a transition step that never reports completion is forced to finish shortly after its configured duration.
+  useEffect(() => {
+    const deadline = getLandingStepDeadlineMs(sceneStep, { durationsMs, unlockDemo });
+    if (deadline === null) return;
+    const timer = window.setTimeout(() => {
+      if (sceneStepRef.current !== sceneStep) return;
+      forceCompleteStep(sceneStep);
+    }, deadline);
+    return () => window.clearTimeout(timer);
+  }, [sceneStep, forceCompleteStep]);
 
   useEffect(() => {
     return () => {

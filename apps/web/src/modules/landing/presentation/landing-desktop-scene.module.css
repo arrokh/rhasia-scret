@@ -57,6 +57,8 @@
   position: fixed;
   z-index: 2;
   pointer-events: none;
+  /* The journey script moves the phone with the individual `translate` property, which composes with `transform: scale`. */
+  will-change: opacity, transform, translate;
   transform: scale(1);
   transform-origin: center;
   transition:
@@ -77,7 +79,7 @@
     [data-scene-step="contracting"]
   )
   > .phoneScene {
-  translate: 0 calc(var(--landing-header-height, 4.5rem) / 2);
+  translate: 0 calc(var(--landing-header-height, calc(4.0625rem + env(safe-area-inset-top))) / 2);
 }
 
 .initialPhone[data-device-scale="showcase"] {
@@ -89,9 +91,7 @@
     opacity 360ms ease,
     transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
       var(--landing-device-departure-delay, 300ms),
-    left var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
-      var(--landing-device-departure-delay, 300ms),
-    top var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
+    translate var(--landing-device-transition-duration, 800ms) var(--landing-device-ease)
       var(--landing-device-departure-delay, 300ms);
 }
 
@@ -99,8 +99,7 @@
   transition:
     opacity 360ms ease,
     transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease),
-    left var(--landing-device-transition-duration, 800ms) var(--landing-device-ease),
-    top var(--landing-device-transition-duration, 800ms) var(--landing-device-ease);
+    translate var(--landing-device-transition-duration, 800ms) var(--landing-device-ease);
 }
 
 .initialPhone[data-visible="false"] {
@@ -241,35 +240,11 @@
   text-align: center;
 }
 
-.sceneGuide {
-  position: absolute;
-  z-index: 4;
-  top: 50%;
-  right: clamp(2rem, 9vw, 10rem);
-  width: min(44rem, calc(50vw - 3rem));
-  opacity: 0;
-  pointer-events: none;
-  transform: translate3d(0, calc(-50% + 0.6rem), 0);
-  transition:
-    opacity 360ms ease,
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sceneGuide[data-visible="true"] {
-  opacity: 1;
-  transform: translate3d(0, -50%, 0);
-}
-
-.sceneGuide article {
-  min-height: 0;
-  padding: clamp(1.4rem, 2.5vw, 2.25rem);
-}
-
 .sceneLoadingIndicator {
   position: absolute;
   z-index: 7;
   top: auto;
-  bottom: clamp(3.8rem, 7vh, 5rem);
+  bottom: clamp(3.8rem, 7svh, 5rem);
   left: 50%;
   display: flex;
   min-height: 4rem;
@@ -853,10 +828,6 @@
 
   .initialPhone[data-scene-step="returning"] > .phoneScene {
     transition: transform var(--landing-device-transition-duration, 800ms) var(--landing-device-ease);
-  }
-
-  .sceneGuide {
-    display: none;
   }
 
   .scenePage {

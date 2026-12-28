@@ -100,19 +100,42 @@ export function LandingPhoneStoryProvider({ children }: { children: ReactNode })
       }
     };
 
+    // Per frame: (1) apply the few writes that change page layout, only when their value changed,
+    // (2) read every measurement, (3) write the stage transform, (4) read what depends on that
+    // write once, (5) apply the final writes. Stage motion uses `translate`, which never dirties layout.
+    let appliedStageSize = "";
+    const setStageTranslate = (left: number, top: number) => {
+      stage.style.translate = `${left}px ${top}px`;
+    };
+    const setStageSize = () => {
+      const size = `${window.innerWidth}x${window.innerHeight}`;
+      if (size === appliedStageSize) return;
+      appliedStageSize = size;
+      stage.style.width = `${window.innerWidth}px`;
+      stage.style.height = `${window.innerHeight}px`;
+    };
+    const syncJourneyLayoutState = (canStartStory: boolean) => {
+      const mobileStage = journeySection.querySelector<HTMLElement>("[data-landing-mobile-stage]");
+      const mobileStageLayout =
+        window.innerWidth <= 720 && mobileStage
+          ? {
+              height: mobileStage.getBoundingClientRect().height,
+              headerHeight: document.querySelector("[data-landing-header]")?.getBoundingClientRect().height ?? 0,
+            }
+          : null;
+      setDatasetIfChanged(journeySection, "sceneSettled", `${canStartStory}`);
+      if (!mobileStageLayout) return;
+      const { height, headerHeight } = mobileStageLayout;
+      const top = Math.max(headerHeight, (window.innerHeight + headerHeight - height) / 2);
+      setStylePropertyIfChanged(journeySection, "--landing-mobile-stage-height", `${height}px`);
+      setStylePropertyIfChanged(journeySection, "--landing-mobile-stage-top", `${top}px`);
+    };
+
     const updateLayout = () => {
       if (disposed) return;
       const sceneStep = heroSection.dataset.sceneStep;
       const canStartStory = sceneStep === "settled" && heroSection.getAttribute("aria-busy") !== "true";
-      journeySection.dataset.sceneSettled = `${canStartStory}`;
-      const mobileStage = journeySection.querySelector<HTMLElement>("[data-landing-mobile-stage]");
-      if (window.innerWidth <= 720 && mobileStage) {
-        const height = mobileStage.getBoundingClientRect().height;
-        const headerHeight = document.querySelector("[data-landing-header]")?.getBoundingClientRect().height ?? 0;
-        const top = Math.max(headerHeight, (window.innerHeight + headerHeight - height) / 2);
-        journeySection.style.setProperty("--landing-mobile-stage-height", `${height}px`);
-        journeySection.style.setProperty("--landing-mobile-stage-top", `${top}px`);
-      }
+      syncJourneyLayoutState(canStartStory);
       const journeyAnchor = getVisibleJourneyAnchor();
       if (!journeyAnchor) {
         clearConnector(connectorPathRef.current, connectorDotRef.current, guideNodeRef.current, connectorMotion);
@@ -143,21 +166,18 @@ export function LandingPhoneStoryProvider({ children }: { children: ReactNode })
           : null;
         if (mobileFit) {
           plannedMobileJourneyFit = mobileFit;
-          setPhoneSceneScale(stage, mobileFit.scale);
           phoneSceneScale = mobileFit.scale;
           left = mobileFit.centerX - mobileFit.screenOffsetX * mobileFit.scale - window.innerWidth / 2;
           top = mobileFit.centerY - mobileFit.screenOffsetY * mobileFit.scale - window.innerHeight / 2;
         } else {
           plannedMobileJourneyFit = null;
-          setPhoneSceneScale(stage, 1);
           phoneSceneScale = 1;
         }
+        setPhoneSceneScale(stage, phoneSceneScale);
         stage.style.visibility = sceneStep === "settled" && journeyStoryRect.bottom <= 0 ? "hidden" : "";
-        journeySection.dataset.phoneVisible = stage.style.visibility !== "hidden" ? "true" : "false";
-        stage.style.left = `${left}px`;
-        stage.style.top = `${top}px`;
-        stage.style.width = `${window.innerWidth}px`;
-        stage.style.height = `${window.innerHeight}px`;
+        setDatasetIfChanged(journeySection, "phoneVisible", stage.style.visibility !== "hidden" ? "true" : "false");
+        setStageTranslate(left, top);
+        setStageSize();
         clearConnector(connectorPathRef.current, connectorDotRef.current, guideNodeRef.current, connectorMotion);
         return;
       }
@@ -188,8 +208,6 @@ export function LandingPhoneStoryProvider({ children }: { children: ReactNode })
         departureFit ?? (isMobile ? getMobileJourneyPhoneFit(stage, journeyAnchor, phoneSceneScale) : null);
       const handoffProgress = departureFit ? 1 : easedProgress;
       const nextPhoneSceneScale = phoneFit ? 1 + (phoneFit.scale - 1) * handoffProgress : 1;
-      setPhoneSceneScale(stage, nextPhoneSceneScale);
-      phoneSceneScale = nextPhoneSceneScale;
 
       const settledCenterX = journeyRect.left + journeyRect.width / 2;
       let left = settledCenterX - window.innerWidth / 2;
@@ -202,17 +220,20 @@ export function LandingPhoneStoryProvider({ children }: { children: ReactNode })
         left += (journeyCenterX - window.innerWidth / 2 - left) * handoffProgress;
         top = (journeyCenterY - window.innerHeight / 2) * handoffProgress;
       }
-
-      stage.style.visibility = "";
-      stage.style.left = `${left}px`;
-      stage.style.top = `${top}px`;
-      stage.style.width = `${window.innerWidth}px`;
-      stage.style.height = `${window.innerHeight}px`;
-      const phoneFitsJourneyEnd = keepPhoneWithinJourneyEnd(stage, journeySection);
       const journeyEnd = journeySection.querySelector<HTMLElement>("[data-landing-phone-story-end]");
       const journeyGuideActive = !journeyEnd || journeyEnd.getBoundingClientRect().top > 0;
-      journeySection.dataset.phoneVisible = phoneFitsJourneyEnd ? "true" : "false";
-      if (!phoneFitsJourneyEnd) {
+
+      // Write phase: the stage only moves through compositor properties.
+      phoneSceneScale = nextPhoneSceneScale;
+      setPhoneSceneScale(stage, nextPhoneSceneScale);
+      stage.style.visibility = "";
+      setStageTranslate(left, top);
+      setStageSize();
+
+      // One read phase for everything that depends on the stage position written above.
+      const journeyEndFit = measurePhoneJourneyEnd(stage, journeySection);
+      setDatasetIfChanged(journeySection, "phoneVisible", `${journeyEndFit.fits}`);
+      if (!journeyEndFit.fits) {
         stage.style.visibility = "hidden";
         clearConnector(connectorPathRef.current, connectorDotRef.current, guideNodeRef.current, connectorMotion);
         return;
@@ -226,7 +247,9 @@ export function LandingPhoneStoryProvider({ children }: { children: ReactNode })
         journeyGuideActive,
         connectorMotion,
         prefersReducedMotion,
+        journeyEndFit.shiftY,
       );
+      if (journeyEndFit.shiftY !== 0) setStageTranslate(left, top + journeyEndFit.shiftY);
       if (connectorIsTraveling) scheduleUpdate();
     };
 
@@ -631,11 +654,11 @@ function resetConnectorMotion(motion: ConnectorMotionState) {
   motion.travel = null;
 }
 
-function keepPhoneWithinJourneyEnd(stage: HTMLElement, journeySection: HTMLElement) {
-  const getBodyBounds = () =>
-    stage.querySelector<HTMLElement>("[data-landing-phone-body-bounds]")?.getBoundingClientRect();
-  const phoneBounds = getBodyBounds();
-  if (!phoneBounds) return true;
+type PhoneJourneyEndFit = Readonly<{ fits: boolean; shiftY: number }>;
+
+function measurePhoneJourneyEnd(stage: HTMLElement, journeySection: HTMLElement): PhoneJourneyEndFit {
+  const phoneBounds = stage.querySelector<HTMLElement>("[data-landing-phone-body-bounds]")?.getBoundingClientRect();
+  if (!phoneBounds) return { fits: true, shiftY: 0 };
 
   const note = journeySection.querySelector<HTMLElement>("[data-landing-phone-story-end]");
   const finalCta = document.querySelector<HTMLElement>('[data-slot="landing-final-cta"]');
@@ -650,17 +673,32 @@ function keepPhoneWithinJourneyEnd(stage: HTMLElement, journeySection: HTMLEleme
     captionTop === undefined ? Number.POSITIVE_INFINITY : captionTop - 8,
   );
   const minimumVisibleBottom = 8;
-  if (maxBottom <= minimumVisibleBottom) return false;
-  if (phoneBounds.bottom <= maxBottom) return phoneBounds.bottom > minimumVisibleBottom;
+  if (maxBottom <= minimumVisibleBottom) return { fits: false, shiftY: 0 };
+  if (phoneBounds.bottom <= maxBottom) return { fits: phoneBounds.bottom > minimumVisibleBottom, shiftY: 0 };
+  // The stage only translates, so the phone ends exactly at `maxBottom`, which is above the minimum.
+  return { fits: true, shiftY: maxBottom - phoneBounds.bottom };
+}
 
-  const currentTop = Number.parseFloat(stage.style.top) || 0;
-  stage.style.top = `${currentTop + maxBottom - phoneBounds.bottom}px`;
-  const adjustedPhoneBounds = getBodyBounds();
-  return Boolean(
-    adjustedPhoneBounds &&
-    adjustedPhoneBounds.bottom > minimumVisibleBottom &&
-    adjustedPhoneBounds.bottom <= maxBottom + 1,
-  );
+function setDatasetIfChanged(element: HTMLElement, key: string, value: string) {
+  if (element.dataset[key] !== value) element.dataset[key] = value;
+}
+
+function setStylePropertyIfChanged(element: HTMLElement, name: string, value: string) {
+  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
+}
+
+function shiftPhoneTarget(target: PhoneTarget, shiftY: number): PhoneTarget {
+  if (shiftY === 0) return target;
+  return {
+    x: target.x,
+    y: target.y + shiftY,
+    phoneBounds: {
+      left: target.phoneBounds.left,
+      right: target.phoneBounds.right,
+      top: target.phoneBounds.top + shiftY,
+      bottom: target.phoneBounds.bottom + shiftY,
+    },
+  };
 }
 
 function getVisibleElement(selector: string) {
@@ -678,13 +716,15 @@ function updateConnector(
   journeyGuideActive: boolean,
   motion: ConnectorMotionState,
   prefersReducedMotion: boolean,
+  phoneShiftY: number,
 ): boolean {
   if (!path || !dot || !guideNode) return false;
   const guideSelector = isMobile
     ? '[data-landing-phone-guide="mobile"][data-active="true"]'
     : '[data-landing-phone-guide="right"][data-active="true"]';
   const card = getVisibleElement(guideSelector);
-  const target = getPhoneTarget(stage);
+  const measuredTarget = getPhoneTarget(stage);
+  const target = measuredTarget && shiftPhoneTarget(measuredTarget, phoneShiftY);
   if (
     !journeyGuideActive ||
     !card ||

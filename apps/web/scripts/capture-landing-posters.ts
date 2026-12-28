@@ -11,7 +11,7 @@
  *   src/modules/landing/presentation/landing-poster-layout.json
  *
  * The model folder is immutable (`Cache-Control: immutable`). When the output changes, write it to a new
- * versioned folder and update the paths in `landing-flow.config.json` and `landing-poster.ts`.
+ * versioned folder and update the paths in `landing-flow.config.json` and `landing-poster-layout.json`.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";

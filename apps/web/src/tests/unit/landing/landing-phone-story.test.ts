@@ -67,10 +67,14 @@ function getScale(element: HTMLElement) {
   return Number(element.style.transform.match(/scale\(([-+0-9.e]+)\)/)?.[1] ?? 1);
 }
 
+function getStageTranslate(stage: HTMLElement) {
+  const [left, top] = stage.style.translate.split(" ").map((value) => Number.parseFloat(value) || 0);
+  return { left: left ?? 0, top: top ?? 0 };
+}
+
 function getStageLayout(stage: HTMLElement) {
   return {
-    left: Number.parseFloat(stage.style.left) || 0,
-    top: Number.parseFloat(stage.style.top) || 0,
+    ...getStageTranslate(stage),
     width: Number.parseFloat(stage.style.width) || window.innerWidth,
     height: Number.parseFloat(stage.style.height) || window.innerHeight,
   };
@@ -674,8 +678,8 @@ describe("LandingPhoneStoryProvider", () => {
     await act(async () => window.dispatchEvent(new Event("resize")));
     await flushAnimationFrames();
 
-    expect(fixture.stage.style.left).toBe("605px");
-    expect(fixture.stage.style.top).toBe("0px");
+    expect(getStageTranslate(fixture.stage).left).toBe(605);
+    expect(getStageTranslate(fixture.stage).top).toBe(0);
   });
 
   it("starts on card 01, follows the real journey cards, and restores the phone on reverse scroll", async () => {
@@ -711,7 +715,7 @@ describe("LandingPhoneStoryProvider", () => {
     const initialFrame = frame.getBoundingClientRect();
     expect(probe?.dataset.storyStarted).toBe("true");
     expect(probe?.dataset.storyView).toBe("accounts");
-    expect(Number.parseFloat(fixture.stage.style.left)).toBeCloseTo(130);
+    expect(getStageTranslate(fixture.stage).left).toBeCloseTo(130);
     expect(initialFrame.width).toBeCloseTo(195);
     expect(initialFrame.height).toBeCloseTo(422);
 
@@ -826,7 +830,7 @@ describe("LandingPhoneStoryProvider", () => {
     await flushAnimationFrames();
 
     const departureScale = getScale(scene);
-    const departureTop = Number.parseFloat(fixture.stage.style.top);
+    const departureTop = getStageTranslate(fixture.stage).top;
     const departurePhoneTop = frame.getBoundingClientRect().top;
     expect(probe?.dataset.storyStarted).toBe("false");
     expect(departureScale).toBeLessThan(1);
@@ -840,7 +844,7 @@ describe("LandingPhoneStoryProvider", () => {
 
     expect(probe?.dataset.storyStarted).toBe("true");
     expect(getScale(scene)).toBeCloseTo(departureScale);
-    expect(Number.parseFloat(fixture.stage.style.top)).toBeCloseTo(departureTop);
+    expect(getStageTranslate(fixture.stage).top).toBeCloseTo(departureTop);
     expect(frame.getBoundingClientRect().top).toBeCloseTo(departurePhoneTop);
 
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 640 });
@@ -896,8 +900,8 @@ describe("LandingPhoneStoryProvider", () => {
     expect(probe?.dataset.storyStarted).toBe("false");
     expect(scene.style.transform).toMatch(/^scale\(0\.[0-9]+\)$/);
     const departureScale = getScale(scene);
-    const departureLeft = Number.parseFloat(fixture.stage.style.left);
-    const departureTop = Number.parseFloat(fixture.stage.style.top);
+    const departureLeft = getStageTranslate(fixture.stage).left;
+    const departureTop = getStageTranslate(fixture.stage).top;
     expect(frame.getBoundingClientRect().bottom).toBeLessThan(caption.getBoundingClientRect().top);
 
     await act(async () => {
@@ -909,8 +913,8 @@ describe("LandingPhoneStoryProvider", () => {
 
     expect(probe?.dataset.storyStarted).toBe("true");
     expect(getScale(scene)).toBeCloseTo(departureScale);
-    expect(Number.parseFloat(fixture.stage.style.left)).toBeCloseTo(departureLeft);
-    expect(Number.parseFloat(fixture.stage.style.top)).toBeCloseTo(departureTop);
+    expect(getStageTranslate(fixture.stage).left).toBeCloseTo(departureLeft);
+    expect(getStageTranslate(fixture.stage).top).toBeCloseTo(departureTop);
 
     await act(async () => {
       settledOffset = 0;
@@ -921,8 +925,8 @@ describe("LandingPhoneStoryProvider", () => {
 
     expect(probe?.dataset.storyStarted).toBe("false");
     expect(scene.style.transform).toBe("");
-    expect(fixture.stage.style.left).toBe("0px");
-    expect(fixture.stage.style.top).toBe("0px");
+    expect(getStageTranslate(fixture.stage).left).toBe(0);
+    expect(getStageTranslate(fixture.stage).top).toBe(0);
     expect(frame.getBoundingClientRect().width).toBeCloseTo(260);
     expect(frame.getBoundingClientRect().height).toBeCloseTo(500);
   });
@@ -949,7 +953,7 @@ describe("LandingPhoneStoryProvider", () => {
     await flushAnimationFrames();
 
     expect(scene.style.transform).toBe("");
-    expect(fixture.stage.style.left).toBe("400px");
+    expect(getStageTranslate(fixture.stage).left).toBe(400);
   });
 
   it("cancels pending frame work and removes listeners when unmounted", async () => {

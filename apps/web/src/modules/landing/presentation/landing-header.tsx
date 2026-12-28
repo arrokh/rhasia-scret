@@ -21,7 +21,15 @@ type LandingHeaderProps = {
   sceneStep: LandingSceneStep;
 };
 
-const hostedVaultButtonClass = "bg-[#1b252c] text-card hover:bg-[#2b3a44] active:bg-[#11181d]";
+const vaultChoices = [
+  { href: "/local?from=landing", Icon: Laptop, labelKey: "localVault", buttonClassName: undefined },
+  {
+    href: "/sign-in",
+    Icon: Cloud,
+    labelKey: "hostedVault",
+    buttonClassName: "bg-[#1b252c] text-card hover:bg-[#2b3a44] active:bg-[#11181d]",
+  },
+] as const;
 
 export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
@@ -62,18 +70,14 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
         </Link>
         <div className={styles.actions}>
           <div className={styles.wideCtas}>
-            <Button asChild>
-              <Link href="/local?from=landing">
-                <Laptop aria-hidden="true" />
-                {landingT("localVault")}
-              </Link>
-            </Button>
-            <Button asChild className={hostedVaultButtonClass}>
-              <Link href="/sign-in">
-                <Cloud aria-hidden="true" />
-                {landingT("hostedVault")}
-              </Link>
-            </Button>
+            {vaultChoices.map(({ href, Icon, labelKey, buttonClassName }) => (
+              <Button key={href} asChild className={buttonClassName}>
+                <Link href={href}>
+                  <Icon aria-hidden="true" />
+                  {landingT(labelKey)}
+                </Link>
+              </Button>
+            ))}
           </div>
           <div className={styles.narrowCta}>
             <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
@@ -90,18 +94,14 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
                 aria-label={t("startMenu")}
                 className="w-auto min-w-56 rounded-md border-border bg-popover p-2 shadow-card"
               >
-                <DropdownMenuItem asChild className="min-h-11 px-3 text-sm font-bold">
-                  <Link href="/local?from=landing">
-                    <Laptop aria-hidden="true" />
-                    {landingT("localVault")}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="min-h-11 px-3 text-sm font-bold">
-                  <Link href="/sign-in">
-                    <Cloud aria-hidden="true" />
-                    {landingT("hostedVault")}
-                  </Link>
-                </DropdownMenuItem>
+                {vaultChoices.map(({ href, Icon, labelKey }) => (
+                  <DropdownMenuItem key={href} asChild className="min-h-11 px-3 text-sm font-bold">
+                    <Link href={href}>
+                      <Icon aria-hidden="true" />
+                      {landingT(labelKey)}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

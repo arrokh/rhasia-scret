@@ -595,6 +595,7 @@ export function LandingPhoneMockup({
             container,
             box,
             screenFrame,
+            failScreenFrame,
           );
           if (disposed || screenFrameFailed || released) {
             controller.cleanup();
@@ -827,6 +828,18 @@ export function LandingStoryEnvironment({
         renderer.domElement.className = styles.storyEnvironmentCanvas;
         renderer.domElement.setAttribute("aria-hidden", "true");
         container.append(renderer.domElement);
+        // A lost context cannot draw the floor again; remove it so the plain page background shows, as when WebGL is unavailable.
+        renderer.domElement.addEventListener(
+          "webglcontextlost",
+          () => {
+            if (disposed) return;
+            cleanupScene();
+            cleanupScene = () => undefined;
+            container.dataset.ready = "false";
+            setFloorReady(false);
+          },
+          { once: true },
+        );
 
         const floorTexture = createFloorTexture(three, LANDING_FLOOR_APPEARANCE.gridStrength);
         const floorMaterial = new three.MeshBasicMaterial({
@@ -1255,6 +1268,7 @@ async function initializePhoneScene(
   container: HTMLDivElement,
   sizeBox: HTMLElement,
   screenFrame: HTMLIFrameElement,
+  onContextLost: () => void,
 ) {
   const phoneSource = await loadLandingModel("iphone", three, gltfLoader, meshoptDecoder);
   const scene = new three.Scene();
@@ -1278,6 +1292,8 @@ async function initializePhoneScene(
   webglRenderer.toneMappingExposure = 0.82;
   webglRenderer.domElement.className = styles.phoneWebglCanvas;
   webglRenderer.domElement.setAttribute("aria-hidden", "true");
+  // A lost context cannot render the phone again, so hand the screen over to the 2D fallback.
+  webglRenderer.domElement.addEventListener("webglcontextlost", onContextLost, { once: true });
 
   const cssRenderer = new CSS3DRenderer();
   cssRenderer.domElement.className = styles.phoneCss3dLayer;
@@ -1390,6 +1406,7 @@ async function initializePhoneScene(
     render,
     cleanup: () => {
       resizeObserver.disconnect();
+      webglRenderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       webglRenderer.dispose();
       environmentTexture?.dispose();
       phoneShadowTexture.dispose();

@@ -1,5 +1,5 @@
 .page {
-  --landing-header-height: calc(4.5rem + env(safe-area-inset-top));
+  --landing-header-height: calc(4.0625rem + env(safe-area-inset-top));
   overflow-x: clip;
 }
 
@@ -11,22 +11,6 @@
   letter-spacing: 0.16em;
   line-height: 1.5;
   text-transform: uppercase;
-}
-
-.hero {
-  display: grid;
-  min-height: calc(100svh - 6rem);
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-  align-items: center;
-  gap: clamp(1rem, 4vw, 4rem);
-  padding-block: clamp(2.5rem, 7vh, 5rem) 4rem;
-}
-
-.heroCopy {
-  position: relative;
-  z-index: 2;
-  max-width: 39rem;
-  padding-block: 1.5rem;
 }
 
 .heroTitle {
@@ -76,81 +60,6 @@
   line-height: 1.55;
 }
 
-.scrollHint {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: clamp(2rem, 7vh, 4.5rem);
-  color: var(--muted-foreground);
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.scrollHint svg {
-  color: #c88717;
-  animation: scroll-nudge 1.8s ease-in-out infinite;
-}
-
-.heroVisual {
-  position: relative;
-  display: grid;
-  min-width: 0;
-  min-height: min(48rem, calc(100svh - 8rem));
-  place-items: center;
-  isolation: isolate;
-}
-
-.heroVisual::before,
-.heroVisual::after {
-  position: absolute;
-  z-index: -1;
-  content: "";
-  pointer-events: none;
-}
-
-.heroVisual::before {
-  inset: 8% 2% 4%;
-  border: 1px solid rgb(200 135 23 / 10%);
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 52% 44%, rgb(255 254 249 / 90%), rgb(250 240 222 / 32%) 47%, transparent 72%),
-    radial-gradient(circle at 48% 48%, rgb(229 167 46 / 14%), transparent 67%);
-  filter: blur(1px);
-}
-
-.heroVisual::after {
-  width: 76%;
-  height: 78%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgb(41 38 32 / 13%), transparent 68%);
-  filter: blur(24px);
-  transform: translate(7%, 28%);
-}
-
-.heroVisualCaption {
-  position: absolute;
-  z-index: 25;
-  top: 2.5%;
-  left: 5%;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.55rem 0.8rem;
-  border: 1px solid rgb(222 216 208 / 85%);
-  border-radius: 999px;
-  background: rgb(255 253 249 / 84%);
-  color: #586169;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  box-shadow: 0 4px 18px rgb(39 48 57 / 5%);
-  backdrop-filter: blur(10px);
-}
-
 .liveDot {
   position: relative;
   width: 0.48rem;
@@ -170,39 +79,13 @@
   touch-action: pan-y;
 }
 
-.phoneSceneHero {
-  height: min(76vh, 48rem);
-  min-height: 32rem;
-}
-
 .phoneSceneJourney {
-  height: min(88vh, 58rem);
+  height: min(88svh, 58rem);
   min-height: 35rem;
-}
-
-.phoneSceneStory {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
 }
 
 .phoneAnchor {
   pointer-events: none;
-}
-
-.phoneStoryStage {
-  position: fixed;
-  z-index: 20;
-  overflow: visible;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  will-change: left, top, width, height;
-  transition: opacity 240ms ease;
-}
-
-.phoneStoryStage .phoneSceneStory {
-  overflow: visible;
 }
 
 .phoneStoryConnector {
@@ -210,7 +93,7 @@
   z-index: 22;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   overflow: visible;
   pointer-events: none;
 }
@@ -511,7 +394,7 @@
   max-width: none;
   margin-inline: auto;
   background: transparent;
-  padding: clamp(2rem, 5vh, 4rem) clamp(1rem, 4vw, 4rem) 0;
+  padding: clamp(2rem, 5svh, 4rem) clamp(1rem, 4vw, 4rem) 0;
   scroll-margin-top: 4rem;
   visibility: hidden;
   transition: none;
@@ -531,8 +414,8 @@
 
 .guideColumn {
   display: grid;
-  gap: clamp(3rem, 9vh, 7rem);
-  padding-top: max(1rem, calc(50svh - var(--journey-phone-body-half-height) - clamp(2rem, 5vh, 4rem)));
+  gap: clamp(3rem, 9svh, 7rem);
+  padding-top: max(1rem, calc(50svh - var(--journey-phone-body-half-height) - clamp(2rem, 5svh, 4rem)));
 }
 
 .journeyCard {
@@ -550,7 +433,7 @@
     border-color 220ms ease,
     box-shadow 220ms ease,
     transform 220ms ease;
-  scroll-margin-block: 35vh;
+  scroll-margin-block: 35svh;
 }
 
 .journey[aria-hidden="true"] .journeyCard {
@@ -817,21 +700,7 @@
   padding: 0 1rem env(safe-area-inset-bottom);
 }
 
-@keyframes scroll-nudge {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(4px);
-  }
-}
-
 @media (max-width: 900px) {
-  .hero {
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
-    gap: 0.6rem;
-  }
   .heroTitle {
     font-size: clamp(2.8rem, 6.3vw, 4.4rem);
   }
@@ -851,17 +720,6 @@
 }
 
 @media (max-width: 720px) {
-  .hero {
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding-top: 2rem;
-    padding-bottom: 2.5rem;
-  }
-
-  .heroCopy {
-    padding: 1rem 0 0;
-  }
   .heroTitle {
     max-width: 33rem;
     margin-top: 1rem;
@@ -888,25 +746,6 @@
   }
   .choiceSeparator {
     padding-inline: 0.15rem;
-  }
-  .scrollHint {
-    margin-top: 1.5rem;
-  }
-  .heroVisual {
-    min-height: 0;
-    margin-top: 0.2rem;
-  }
-  .heroVisual::before {
-    inset: 5% 1% 0;
-  }
-  .heroVisualCaption {
-    top: 4%;
-    left: 3%;
-    font-size: 0.58rem;
-  }
-  .phoneSceneHero {
-    height: min(68vh, 38rem);
-    min-height: 25rem;
   }
 
   .journey:global(.landing-shell) {
@@ -1064,15 +903,9 @@
   .hostedAccess {
     font-size: 0.7rem;
   }
-  .heroVisualCaption {
-    padding: 0.42rem 0.62rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scrollHint svg {
-    animation: none;
-  }
   .journeyCard {
     transition: none;
   }

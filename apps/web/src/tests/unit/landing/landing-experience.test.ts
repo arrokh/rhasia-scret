@@ -3,6 +3,7 @@
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { landingFlowConfig } from "@/modules/landing/presentation/landing-flow.config";
 
 const callbacks = vi.hoisted(() => ({
   onUnlockComplete: undefined as (() => void) | undefined,
@@ -163,5 +164,72 @@ describe("LandingExperience showcase readiness", () => {
     const headings = container.querySelectorAll("h1");
     expect(headings).toHaveLength(1);
     expect(headings[0]?.closest("[aria-hidden='true']")).toBeNull();
+  });
+
+  it("forces a stuck transition step to complete after its deadline and clears the timer when it finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => root?.render(createElement(LandingExperience)));
+
+      const getSceneStep = () =>
+        container.querySelector<HTMLElement>("[data-landing-desktop-scene]")?.dataset.sceneStep;
+      const pressPageDown = () =>
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true }));
+      const { unlockDemo } = landingFlowConfig.intro;
+      const unlockDuration =
+        unlockDemo.startDelay +
+        unlockDemo.cursorTravel +
+        unlockDemo.maskedPassphraseLength * unlockDemo.characterInterval +
+        unlockDemo.preUnlockPause +
+        unlockDemo.cursorTravel +
+        unlockDemo.buttonPress;
+
+      await act(async () => pressPageDown());
+      expect(getSceneStep()).toBe("unlocking");
+
+      await act(async () => vi.advanceTimersByTime(unlockDuration + 999));
+      expect(getSceneStep()).toBe("unlocking");
+
+      await act(async () => vi.advanceTimersByTime(1));
+      expect(getSceneStep()).toBe("unlocked");
+
+      const timersBeforeFinish = vi.getTimerCount();
+      await act(async () => vi.advanceTimersByTime(60_000));
+      expect(getSceneStep()).toBe("unlocked");
+      expect(vi.getTimerCount()).toBe(timersBeforeFinish);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not leave a deadline timer behind when the step completes normally or the page unmounts", async () => {
+    vi.useFakeTimers();
+    try {
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => root?.render(createElement(LandingExperience)));
+      const baselineTimers = vi.getTimerCount();
+
+      await act(async () =>
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true })),
+      );
+      expect(vi.getTimerCount()).toBeGreaterThan(baselineTimers);
+
+      await act(async () => callbacks.onUnlockComplete?.());
+      expect(vi.getTimerCount()).toBe(baselineTimers);
+
+      await act(async () =>
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true, cancelable: true })),
+      );
+      await act(async () => root?.unmount());
+      root = undefined;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
