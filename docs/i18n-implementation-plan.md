@@ -82,7 +82,7 @@ Keys describe meaning rather than source text, for example `VaultManagement.dest
 ## Request and switch flow
 
 1. `src/i18n/request.ts` reads `RHSIA_LOCALE` through `cookies()`.
-2. `resolveLocale` accepts only `id` or `en`; a missing, malformed, or unsupported value falls back to `id`.
+2. `resolveCookieLocale` lowercases the value, then `resolveLocale` accepts only `id` or `en`; a missing, malformed, or unsupported value falls back to `id`. Ignoring letter case matches how Vercel routes the prerendered `/landing` variants (ADR-0067).
 3. The root layout sets `<html lang={locale}>` and wraps the app shell in `ScopedMessagesProvider` with the `root` scope. Each top-level page segment has a `layout.tsx` that wraps its children in the provider for its own scope. A scope lists the message namespaces (for example `Common` or `Home.landing`) that the client components under it use, so the browser receives only the selected locale's copy for that route. A nested provider replaces its parent's messages, so every segment scope repeats shared namespaces such as `Common`. The `client-message-scopes` architecture test derives each list from imports and prints the expected value when a list is stale. Locale and time zone are inherited from `request.ts`.
 4. Server components use `getTranslations`/`getFormatter`; client components use `useTranslations`/`useFormatter`.
 5. The language switcher writes the validated cookie and calls `router.refresh()` so server and client component copy change together without changing the URL.
@@ -200,7 +200,7 @@ Each step should leave both catalogs at exact key parity and keep lint, typechec
 
 ### Unit and architecture
 
-- Locale resolver accepts `id`/`en` and falls back to `id` for missing or invalid cookies.
+- Locale resolver accepts `id`/`en` in any letter case from the cookie and falls back to `id` for missing or invalid cookies.
 - `id.json` and `en.json` have recursively identical keys, only non-empty message values, and valid ICU syntax.
 - Strict TypeScript rejects unknown namespaces/message keys.
 - Language switcher writes only the allowed locale cookie and updates the selected state/accessibility label.

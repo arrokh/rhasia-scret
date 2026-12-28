@@ -10,7 +10,7 @@ import {
   ROUTES_EXCEPT_LANDING,
 } from "./scripts/landing-content-security-policy";
 import { loadWorkspaceEnvironment, WEB_RUNTIME_ENVIRONMENT_KEYS } from "./scripts/load-workspace-environment";
-import { defaultLocale, localeCookieName, locales } from "./src/i18n/config";
+import { defaultLocale, localeCookieName, localeCookieSpellings, locales } from "./src/i18n/config";
 import type { InlineScriptAllowance } from "./src/shared/infrastructure/content-security-policy";
 
 loadWorkspaceEnvironment({ allowedKeys: WEB_RUNTIME_ENVIRONMENT_KEYS });
@@ -77,15 +77,18 @@ export default function createNextConfig(phase: string): NextConfig {
     // Both landing build passes must render identical pages, so they share one build id (ADR-0067).
     generateBuildId: () => process.env.NEXT_BUILD_ID?.trim() || null,
     async rewrites() {
-      // The public URL stays `/landing`; the locale cookie selects a prerendered variant, as `resolveLocale` would.
+      // The public URL stays `/landing`; the locale cookie selects a prerendered variant, as `resolveCookieLocale`
+      // would. Vercel ignores letter case in `has` values and `next start` does not, so each spelling gets a rule.
       const otherLocales = locales.filter((locale) => locale !== defaultLocale);
       return {
         beforeFiles: [
-          ...otherLocales.map((locale) => ({
-            source: LANDING_ROUTE,
-            has: [{ type: "cookie" as const, key: localeCookieName, value: locale }],
-            destination: `/${locale}${LANDING_ROUTE}`,
-          })),
+          ...otherLocales.flatMap((locale) =>
+            localeCookieSpellings(locale).map((value) => ({
+              source: LANDING_ROUTE,
+              has: [{ type: "cookie" as const, key: localeCookieName, value }],
+              destination: `/${locale}${LANDING_ROUTE}`,
+            })),
+          ),
           { source: LANDING_ROUTE, destination: `/${defaultLocale}${LANDING_ROUTE}` },
         ],
         afterFiles: [],

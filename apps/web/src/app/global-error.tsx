@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type enMessages from "../../messages/en.json";
-import { defaultLocale, localeCookieName, resolveLocale, type AppLocale } from "@/i18n/config";
+import { defaultLocale, localeCookieName, resolveCookieLocale, type AppLocale } from "@/i18n/config";
 import { captureAnalyticsError } from "@/shared/infrastructure/browser-analytics";
 
 type GlobalErrorCopy = (typeof enMessages)["Common"]["globalError"];
@@ -63,5 +63,5 @@ function noopSubscribe() {
 
 function readLocaleCookie(): AppLocale {
   const cookie = document.cookie.split("; ").find((entry) => entry.startsWith(`${localeCookieName}=`));
-  return resolveLocale(cookie?.slice(localeCookieName.length + 1));
+  return resolveCookieLocale(cookie?.slice(localeCookieName.length + 1));
 }

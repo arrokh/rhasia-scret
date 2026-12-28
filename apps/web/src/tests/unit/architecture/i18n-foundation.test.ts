@@ -12,6 +12,7 @@ import {
   formattingLocales,
   isAppLocale,
   localeCookieName,
+  resolveCookieLocale,
   resolveLocale,
 } from "@/i18n/config";
 import { formatJakartaAuditDateTime, formatLocalDateTime, formatRelativeDateTime } from "@/i18n/format";
@@ -70,6 +71,12 @@ describe("i18n foundation", () => {
     expect(resolveLocale(undefined)).toBe("id");
     expect(resolveLocale("malformed")).toBe("id");
     expect(resolveLocale("en")).toBe("en");
+    expect(resolveLocale("EN")).toBe("id");
+  });
+
+  it("reads the locale cookie without regard to letter case, as Vercel matches the /landing rewrite", () => {
+    expect(["en", "EN", "En", "eN"].map(resolveCookieLocale)).toEqual(["en", "en", "en", "en"]);
+    expect(["id", "ID", "en-US", "", undefined].map(resolveCookieLocale)).toEqual(["id", "id", "id", "id", "id"]);
   });
 
   it("keeps English and Indonesian catalogs at exact, non-empty key parity with valid ICU messages", () => {

@@ -98,7 +98,10 @@ CSP report in the nonce policy and the proposed one. It is out of scope.
   whole `/<locale>/…` prefix, so a later variant is closed by default. This is a deliberate narrow
   reading of the rule "no locale-prefixed paths": the rule protects public URLs, authentication
   redirects and PWA scope, and none of those see the internal paths.
-- A cookie value other than exactly `en` selects `id`, matching `resolveLocale`.
+- The cookie value `en` in any letter case (`en`, `En`, `eN`, `EN`) selects `en`; any other value selects
+  `id`. Vercel's routing matches `has` values without regard to case and `next start` does not, so
+  `next.config.ts` has one rewrite per spelling, and every other reader (`resolveCookieLocale` in the web
+  app, `ResolveCookieLocale` in the API) ignores case too. A browser therefore gets one locale on every page.
 - `i18n/request.ts` first uses an explicit locale from `setRequestLocale` and otherwise reads the
   cookie. Behavior for all other routes is unchanged.
 - Locale switching keeps working: the client sets the cookie and refreshes; the rewrite returns the
