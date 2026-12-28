@@ -11,5 +11,5 @@ func RequestLocale(request *http.Request) localization.Locale {
 	if err != nil {
 		return localization.Indonesian
 	}
-	return localization.ResolveLocale(cookie.Value)
+	return localization.ResolveCookieLocale(cookie.Value)
 }

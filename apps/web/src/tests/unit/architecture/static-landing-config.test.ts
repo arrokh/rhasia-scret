@@ -1,5 +1,6 @@
 import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
 import { buildCustomRoute } from "next/dist/lib/build-custom-route";
+import { matchHas } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import createNextConfig from "../../../../next.config";
 
@@ -12,11 +13,20 @@ describe("static landing configuration", () => {
   it("serves the public /landing URL from the variant the locale cookie selects", async () => {
     const rewrites = await createNextConfig(PHASE_PRODUCTION_SERVER).rewrites?.();
     if (!rewrites || Array.isArray(rewrites)) throw new Error("Expected beforeFiles rewrites for /landing.");
+    const { beforeFiles = [] } = rewrites;
 
-    expect(rewrites.beforeFiles).toEqual([
-      { source: "/landing", has: [{ type: "cookie", key: "RHSIA_LOCALE", value: "en" }], destination: "/en/landing" },
-      { source: "/landing", destination: "/id/landing" },
-    ]);
+    expect(beforeFiles.every((rewrite) => rewrite.source === "/landing")).toBe(true);
+    // The first rewrite whose cookie condition matches, as `next start` evaluates it (case-sensitive regex).
+    const variantFor = (cookie: string) =>
+      beforeFiles.find((rewrite) => matchHas({ headers: { cookie } }, {}, rewrite.has))?.destination;
+
+    expect(["en", "EN", "En", "eN"].map((value) => variantFor(`RHSIA_LOCALE=${value}`))).toEqual(
+      Array(4).fill("/en/landing"),
+    );
+    expect(["id", "ID", "en-US", "english", ""].map((value) => variantFor(`RHSIA_LOCALE=${value}`))).toEqual(
+      Array(5).fill("/id/landing"),
+    );
+    expect(variantFor("")).toBe("/id/landing");
   });
 
   it("gives every path exactly one CSP, the landing one hash-only, and keeps router redirects out of the cache", async () => {

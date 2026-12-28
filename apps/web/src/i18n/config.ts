@@ -21,6 +21,22 @@ export function resolveLocale(value: unknown): AppLocale {
   return isAppLocale(value) ? value : defaultLocale;
 }
 
+/**
+ * Reads the `RHSIA_LOCALE` cookie. Vercel's routing matches the `/landing` rewrite's cookie value without regard to
+ * letter case (ADR-0067), so every reader ignores case too: `EN` means `en` on every page.
+ */
+export function resolveCookieLocale(value: string | undefined): AppLocale {
+  return resolveLocale(value?.toLowerCase());
+}
+
+/** Every letter-case spelling of a locale (`en`, `eN`, `En`, `EN`): one `/landing` rewrite each, as `next start` is case-sensitive. */
+export function localeCookieSpellings(locale: AppLocale): string[] {
+  return [...locale].reduce<string[]>(
+    (spellings, letter) => spellings.flatMap((prefix) => [prefix + letter, prefix + letter.toUpperCase()]),
+    [""],
+  );
+}
+
 const internalLocaleVariantPrefix = new RegExp(`^/(?:${locales.join("|")})(?=/|$)`);
 
 /** Prerendered locale variants (ADR-0067) live under `/<locale>/…`; only the `next.config` rewrites reach them. */

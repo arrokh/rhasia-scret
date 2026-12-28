@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
-import { deterministicTimeZone, isAppLocale, localeCookieName, resolveLocale, type AppLocale } from "./config";
+import { deterministicTimeZone, isAppLocale, localeCookieName, resolveCookieLocale, type AppLocale } from "./config";
 
 const messageLoaders: Record<AppLocale, () => Promise<{ default: Record<string, unknown> }>> = {
   id: () => import("../../messages/id.json"),
@@ -13,7 +13,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
   const staticLocale = await requestLocale;
   const locale = isAppLocale(staticLocale)
     ? staticLocale
-    : resolveLocale((await cookies()).get(localeCookieName)?.value);
+    : resolveCookieLocale((await cookies()).get(localeCookieName)?.value);
   return {
     locale,
     messages: (await messageLoaders[locale]()).default,
