@@ -57,6 +57,6 @@ export {
   VaultDirectoryWorkspace,
   PersonalVaultDetailWorkspace,
   SharedVaultDetailWorkspace,
-  SharedVaultCreationWorkspace,
   InvitationRedemptionWorkspace,
 } from "./presentation/vault-management-workspace";
+export { SharedVaultCreationWorkspace } from "./presentation/shared-vault-creation-workspace";

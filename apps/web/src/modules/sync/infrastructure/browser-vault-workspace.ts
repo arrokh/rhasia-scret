@@ -6,6 +6,7 @@ import {
   createUserEncryptionIdentity,
   decryptPayloadWithContext,
   encryptPayloadWithContext,
+  decryptPayload,
   deserializeEncryptedEnvelope,
   migrateUserCryptoProfile,
   recoverUserRootKeyWithPasskey,
@@ -139,7 +140,7 @@ function browserPorts(): VaultWorkspacePlatformPorts {
           ? recoverUserRootKeyWithRememberedBrowser(profileId, signals[0] as AbortSignal | undefined)
           : recoverUserRootKeyWithRememberedBrowser(profileId),
       recoverUserRootKeyWithPasskey,
-      decryptPayload: async (key, envelope) => (await import("@/modules/crypto")).decryptPayload(key, envelope),
+      decryptPayload: async (key, envelope) => decryptPayload(key, envelope),
       decryptPayloadWithContext,
       encryptPayloadWithContext,
       deserializeEncryptedEnvelope,
