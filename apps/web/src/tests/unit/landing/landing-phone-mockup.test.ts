@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createLandingProgressTransitionDriver,
   createLandingShowcaseProgressApplier,
+  getLandingPhoneCameraDistance,
   getLandingShowcaseCameraDistance,
 } from "@/modules/landing/presentation/landing-phone-mockup";
 import { landingFlowConfig } from "@/modules/landing/presentation/landing-flow.config";
@@ -259,5 +260,21 @@ describe("LandingDeviceShowcase progress transitions", () => {
     expect(queue.driver.getCurrentProgress()).toBe(0.5);
     expect(complete).toHaveBeenCalledOnce();
     expect(queue.callbacks.size).toBe(0);
+  });
+});
+
+describe("landing phone camera fit", () => {
+  it("keeps one camera distance when the CSS box is the poster's share of the container at any height", () => {
+    const distances = [568, 720, 844, 1200].map((containerHeight) =>
+      getLandingPhoneCameraDistance({ bodyTopY: 0.4, containerHeight, boxHeight: containerHeight * 0.6229 }),
+    );
+    for (const distance of distances) expect(distance).toBeCloseTo(16.5, 5);
+  });
+
+  it("moves the camera back when the box is smaller than the reference share", () => {
+    const reference = getLandingPhoneCameraDistance({ bodyTopY: 0.4, containerHeight: 800, boxHeight: 800 * 0.6229 });
+    expect(getLandingPhoneCameraDistance({ bodyTopY: 0.4, containerHeight: 800, boxHeight: 300 })).toBeGreaterThan(
+      reference,
+    );
   });
 });

@@ -433,7 +433,9 @@ function getPhoneScreenFrame(stage: HTMLElement) {
 }
 
 function getPhoneVisualBounds(stage: HTMLElement): PhoneRect | null {
-  const visual = getPhoneScreenFrame(stage) ?? stage.querySelector<HTMLElement>("[data-landing-phone-fallback-frame]");
+  const visual =
+    getPhoneScreenFrame(stage) ??
+    stage.querySelector<HTMLElement>("[data-landing-phone-poster-screen], [data-landing-phone-fallback-frame]");
   if (!visual) return null;
   return toPhoneRect(visual.getBoundingClientRect());
 }

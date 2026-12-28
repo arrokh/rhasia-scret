@@ -3,10 +3,18 @@
 import dynamic from "next/dynamic";
 import { Component, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type * as ThreeTypes from "three";
 import { useTranslations } from "next-intl";
 import { LandingVaultsHomePreview } from "./landing-vaults-home-preview";
+import {
+  LANDING_LIGHT_SHOWCASE_MEDIA,
+  LANDING_PHONE_BODY_SIZE,
+  LANDING_PHONE_POSTER_MEDIA,
+  LandingLightShowcaseImage,
+  LandingPhonePoster,
+  landingPhoneBodyBoxStyle,
+} from "./landing-phone-poster";
 import {
   landingFlowConfig,
   type LandingDeviceKind,
@@ -215,6 +223,8 @@ type PhoneSceneController = Readonly<{
 type LandingDeviceShowcaseProps = Readonly<{
   progress: number;
   transitionDuration?: number;
+  /** The first moment the showcase is needed: assets that are not loaded yet start loading now. */
+  loadRequested?: boolean;
   onReady?: () => void;
   onTransitionComplete?: () => void;
 }>;
@@ -286,6 +296,35 @@ export function getLandingShowcaseCameraDistance({
     );
   }
   return Math.max(0, requiredDistance);
+}
+
+const LANDING_PHONE_REFERENCE_CAMERA_DISTANCE = 16.5;
+const LANDING_PHONE_MAX_CAMERA_DISTANCE = 90;
+
+type LandingPhoneCameraFitInput = Readonly<{
+  /** Height of the phone body's top face above the camera's look-at plane. */
+  bodyTopY: number;
+  containerHeight: number;
+  /** The CSS-sized box the projected body must fill. */
+  boxHeight: number;
+}>;
+
+/**
+ * Distance of the top camera that makes the projected phone body as tall as the CSS size box. The body's
+ * ratio to the container at the reference distance is measured once by the poster script, so a container
+ * height that keeps the CSS ratio gives exactly the reference distance.
+ */
+export function getLandingPhoneCameraDistance({ bodyTopY, containerHeight, boxHeight }: LandingPhoneCameraFitInput) {
+  if (containerHeight <= 0 || boxHeight <= 0) return LANDING_PHONE_REFERENCE_CAMERA_DISTANCE;
+  // The projected height of the near (top) face is proportional to 1 / (distance - bodyTopY).
+  const referenceHeight = LANDING_PHONE_BODY_SIZE.heightRatio * containerHeight;
+  const distance = bodyTopY + ((LANDING_PHONE_REFERENCE_CAMERA_DISTANCE - bodyTopY) * referenceHeight) / boxHeight;
+  return Math.min(LANDING_PHONE_MAX_CAMERA_DISTANCE, distance);
+}
+
+function readLayoutHeight(element: HTMLElement) {
+  const height = Number.parseFloat(getComputedStyle(element).height);
+  return Number.isFinite(height) && height > 0 ? height : null;
 }
 
 const browserLandingProgressTransitionScheduler: LandingProgressTransitionScheduler = {
@@ -397,6 +436,55 @@ export function createLandingProgressTransitionDriver(
   };
 }
 
+type PosterPhase =
+  /** No poster: desktop, where the phone stays empty until the 3D scene is ready. */
+  | "off"
+  /** The poster is the phone; the 3D scene is loading or about to take over. */
+  | "poster"
+  /** The 3D layers fade in over the poster. */
+  | "fading"
+  /** The 3D scene is the phone. */
+  | "live"
+  /** The user acted before the swap: the poster stays the phone for the rest of the visit. */
+  | "held";
+
+/** The phase the component itself advances; `off` and `held` are derived from the viewport and from input. */
+type PosterProgress = Extract<PosterPhase, "poster" | "fading" | "live"> | "dropped";
+
+const POSTER_FADE_MS = 240;
+const POSTER_SWAP_FONT_WAIT_MS = 800;
+
+function matchesMedia(query: string) {
+  return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+}
+
+function prefersReducedMotion() {
+  return matchesMedia("(prefers-reduced-motion: reduce)");
+}
+
+function subscribeToNothing() {
+  return () => undefined;
+}
+
+function getServerPosterViewport() {
+  // The server cannot know the viewport, so it always renders the poster; desktop drops it after hydration.
+  return true;
+}
+
+function waitForFrames(count: number, signal: { cancelled: boolean }) {
+  return new Promise<void>((resolve) => {
+    const step = (remaining: number) => {
+      if (signal.cancelled) return;
+      if (remaining === 0) {
+        resolve();
+        return;
+      }
+      requestAnimationFrame(() => step(remaining - 1));
+    };
+    step(count);
+  });
+}
+
 export function LandingPhoneMockup({
   view,
   layout,
@@ -405,21 +493,50 @@ export function LandingPhoneMockup({
   unlockDemoResetToken = 0,
   onUnlockComplete,
 }: LandingPhoneMockupProps) {
-  const sceneContainer = useRef<HTMLDivElement>(null);
+  const canvasHost = useRef<HTMLDivElement>(null);
+  const sizeBox = useRef<HTMLDivElement>(null);
   const phoneSceneRef = useRef<PhoneSceneController | null>(null);
+  const screenFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const releaseLiveSceneRef = useRef<() => void>(() => undefined);
+  const posterViewportRef = useRef<boolean | null>(null);
   const [screenHost, setScreenHost] = useState<HTMLElement | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState(false);
+  const [posterProgress, setPosterProgress] = useState<PosterProgress>("poster");
+  const [inputSeen, setInputSeen] = useState(startUnlockDemo);
   const t = useTranslations("Home.landing.phone");
 
+  // The viewport is sampled once: a poster is only ever swapped for the 3D scene, never brought back.
+  const posterViewport = useSyncExternalStore(
+    subscribeToNothing,
+    () => (posterViewportRef.current ??= matchesMedia(LANDING_PHONE_POSTER_MEDIA)),
+    getServerPosterViewport,
+  );
+  if (startUnlockDemo && !inputSeen) setInputSeen(true);
+
+  let posterPhase: PosterPhase = "off";
+  if (layout === "scene" && posterViewport && posterProgress !== "dropped") {
+    posterPhase = posterProgress === "poster" && inputSeen ? "held" : posterProgress;
+  }
+  const posterPhaseRef = useRef(posterPhase);
+  // Both the poster and the live screen can host the preview while the swap is being prepared.
+  const swapPrepared = posterPhase === "poster" && sceneReady && screenHost !== null;
+
   useEffect(() => {
-    const container = sceneContainer.current;
-    if (!container) return;
+    posterPhaseRef.current = posterPhase;
+  }, [posterPhase]);
+
+  useEffect(() => {
+    const container = canvasHost.current;
+    const box = sizeBox.current;
+    if (!container || !box) return;
 
     let disposed = false;
+    let released = false;
     let screenFrameFailed = false;
-    let showcaseModelPreloadTimer: number | null = null;
     const phoneViewport = { kind: "phone" as const, viewportWidth: 390, viewportHeight: 844 };
     const screenFrame = createDeviceScreenFrame(phoneViewport);
+    screenFrameRef.current = screenFrame;
 
     const failScreenFrame = () => {
       if (disposed) return;
@@ -430,10 +547,10 @@ export function LandingPhoneMockup({
       setSceneError(true);
     };
     const prepareScreenFrame = async () => {
-      if (disposed) return;
+      if (disposed || released) return;
       try {
         const body = await prepareDeviceScreenFrame(screenFrame, phoneViewport, failScreenFrame);
-        if (disposed) return;
+        if (disposed || released) return;
         if (!body) {
           failScreenFrame();
           return;
@@ -442,6 +559,16 @@ export function LandingPhoneMockup({
       } catch {
         failScreenFrame();
       }
+    };
+    releaseLiveSceneRef.current = () => {
+      // The model download continues so a later visit finds it cached; only the live scene is dropped.
+      released = true;
+      screenFrame.removeEventListener("load", prepareScreenFrame);
+      phoneSceneRef.current?.cleanup();
+      phoneSceneRef.current = null;
+      screenFrame.remove();
+      setScreenHost(null);
+      setSceneReady(false);
     };
 
     screenFrame.addEventListener("load", prepareScreenFrame, { once: true });
@@ -458,24 +585,23 @@ export function LandingPhoneMockup({
       .then(async ([three, css3d, gltfLoader, meshoptDecoder]) => {
         if (disposed || screenFrameFailed) return;
         try {
+          await loadLandingModel("iphone", three, gltfLoader, meshoptDecoder);
+          if (disposed || screenFrameFailed || released) return;
           const controller = await initializePhoneScene(
             three,
             css3d,
             gltfLoader,
             meshoptDecoder,
             container,
+            box,
             screenFrame,
           );
-          if (disposed || screenFrameFailed) {
+          if (disposed || screenFrameFailed || released) {
             controller.cleanup();
             return;
           }
           phoneSceneRef.current = controller;
-          showcaseModelPreloadTimer = window.setTimeout(() => {
-            showcaseModelPreloadTimer = null;
-            if (disposed) return;
-            void loadLandingModel("macbook", three, gltfLoader, meshoptDecoder).catch(() => undefined);
-          }, 160);
+          setSceneReady(true);
         } catch {
           if (disposed) return;
           container.replaceChildren();
@@ -492,7 +618,8 @@ export function LandingPhoneMockup({
 
     return () => {
       disposed = true;
-      if (showcaseModelPreloadTimer !== null) window.clearTimeout(showcaseModelPreloadTimer);
+      releaseLiveSceneRef.current = () => undefined;
+      screenFrameRef.current = null;
       screenFrame.removeEventListener("load", prepareScreenFrame);
       screenFrame.removeEventListener("error", failScreenFrame);
       phoneSceneRef.current?.cleanup();
@@ -507,54 +634,131 @@ export function LandingPhoneMockup({
     phoneSceneRef.current?.render();
   }, [screenHost, transparentFloor, view, startUnlockDemo, unlockDemoResetToken]);
 
-  const hostedScreen = (
-    <div className={styles.phoneScreenEntry} data-landing-phone-screen-entry={view}>
-      {/* This preview is decorative; an uncached chunk must not crash offline access. */}
-      <DecorativeLandingHostedVaultScreen view={view} />
-    </div>
-  );
-  const screen = (
-    <div className={styles.phoneScreenStack} data-landing-phone-screen-stack>
-      {layout === "scene" ? (
-        <>
-          <div
-            className={styles.phoneScreenTransition}
-            data-landing-phone-screen="accounts"
-            data-active={view === "accounts"}
-            aria-hidden={view !== "accounts"}
-            inert={view !== "accounts"}
-          >
-            <LandingVaultsHomePreview
-              startUnlockDemo={startUnlockDemo}
-              unlockDemoResetToken={unlockDemoResetToken}
-              onUnlockComplete={onUnlockComplete}
-            />
-          </div>
-          {view !== "accounts" && hostedScreen}
-        </>
-      ) : (
-        hostedScreen
-      )}
-    </div>
-  );
+  // Input before the swap keeps the poster: the demo state lives in the screen, and moving the screen into the
+  // 3D scene would replay the unlock animation. The live scene is not needed any more.
+  useEffect(() => {
+    if (posterPhase === "held") releaseLiveSceneRef.current();
+  }, [posterPhase]);
+
+  // A held poster is the only phone left; if the viewport outgrows it, fall back to the tilted frame.
+  useEffect(() => {
+    if (posterPhase !== "held" || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(LANDING_PHONE_POSTER_MEDIA);
+    const abandonPoster = () => {
+      if (!media.matches) setSceneError(true);
+    };
+    media.addEventListener("change", abandonPoster);
+    return () => media.removeEventListener("change", abandonPoster);
+  }, [posterPhase]);
+
+  // The swap: once the 3D scene and its iframe screen exist, the live screen mounts behind the poster. Let it
+  // paint, then fade the 3D layers in over the poster.
+  useEffect(() => {
+    if (!swapPrepared) return;
+    const signal = { cancelled: false };
+    const screenFonts = screenFrameRef.current?.contentDocument?.fonts?.ready;
+    void (async () => {
+      await waitForFrames(2, signal);
+      if (screenFonts) {
+        await Promise.race([
+          screenFonts,
+          new Promise<void>((resolve) => window.setTimeout(resolve, POSTER_SWAP_FONT_WAIT_MS)),
+        ]);
+      }
+      await waitForFrames(1, signal);
+      if (signal.cancelled) return;
+      phoneSceneRef.current?.render();
+      setPosterProgress("fading");
+    })();
+    return () => {
+      signal.cancelled = true;
+    };
+  }, [swapPrepared]);
+
+  useEffect(() => {
+    if (posterProgress !== "fading") return;
+    const timeout = window.setTimeout(
+      () => setPosterProgress("live"),
+      prefersReducedMotion() ? 0 : POSTER_FADE_MS + 40,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [posterProgress]);
+
+  const abandonPosterImage = useCallback(() => {
+    // A broken poster image is dropped without its broken-image icon: the phone stays empty until the 3D
+    // scene is ready, and the tilted frame covers a user who acted before that.
+    const phase = posterPhaseRef.current;
+    if (phase === "held") {
+      setSceneError(true);
+      return;
+    }
+    if (phase === "poster") setPosterProgress("dropped");
+  }, []);
+
+  const renderScreen = (playUnlockDemo: boolean) => {
+    const hostedScreen = (
+      <div className={styles.phoneScreenEntry} data-landing-phone-screen-entry={view}>
+        {/* This preview is decorative; an uncached chunk must not crash offline access. */}
+        <DecorativeLandingHostedVaultScreen view={view} />
+      </div>
+    );
+    return (
+      <div className={styles.phoneScreenStack} data-landing-phone-screen-stack>
+        {layout === "scene" ? (
+          <>
+            <div
+              className={styles.phoneScreenTransition}
+              data-landing-phone-screen="accounts"
+              data-active={view === "accounts"}
+              aria-hidden={view !== "accounts"}
+              inert={view !== "accounts"}
+            >
+              <LandingVaultsHomePreview
+                startUnlockDemo={playUnlockDemo}
+                unlockDemoResetToken={unlockDemoResetToken}
+                onUnlockComplete={onUnlockComplete}
+              />
+            </div>
+            {view !== "accounts" && hostedScreen}
+          </>
+        ) : (
+          hostedScreen
+        )}
+      </div>
+    );
+  };
+
+  const posterVisible = !sceneError && (posterPhase === "poster" || posterPhase === "fading" || posterPhase === "held");
+  const screenInFrame = posterPhase === "off" || posterPhase === "fading" || posterPhase === "live" || swapPrepared;
+  const reveal =
+    posterPhase === "poster" || posterPhase === "held" ? "pending" : posterPhase === "fading" ? "fading" : "done";
 
   return (
     <div
-      ref={sceneContainer}
       className={styles.phoneScene}
       data-layout={layout}
       data-device-model={LANDING_PHONE_MODEL_ID}
       role="img"
       aria-label={t("screenReaderLabel")}
     >
+      <div ref={sizeBox} className={styles.phoneBodyBox} style={landingPhoneBodyBoxStyle} data-landing-phone-size-box>
+        {posterVisible && (
+          <LandingPhonePoster onImageError={abandonPosterImage}>
+            {renderScreen(startUnlockDemo && posterPhase !== "fading")}
+          </LandingPhonePoster>
+        )}
+      </div>
+      <div ref={canvasHost} className={styles.phoneCanvasHost} data-reveal={reveal} />
       {sceneError ? (
         <div className={styles.fallbackScene}>
           <div className={styles.phoneFallbackFrame} data-landing-phone-body-bounds data-landing-phone-fallback-frame>
-            {screen}
+            {renderScreen(startUnlockDemo)}
           </div>
         </div>
       ) : (
-        screenHost && createPortal(screen, screenHost)
+        screenHost &&
+        screenInFrame &&
+        createPortal(renderScreen(startUnlockDemo && posterPhase !== "poster"), screenHost)
       )}
     </div>
   );
@@ -715,17 +919,81 @@ export function LandingStoryEnvironment({
   );
 }
 
+type ShowcaseMode = "pending" | "model" | "light";
+
+type NetworkInformationHints = Readonly<{ saveData?: boolean; effectiveType?: string }>;
+
+const SLOW_CONNECTION_TYPES: readonly string[] = ["slow-2g", "2g", "3g"];
+const SHOWCASE_IDLE_TIMEOUT_MS = 3_000;
+const SHOWCASE_IDLE_FALLBACK_MS = 1_500;
+
+/** Chosen once at mount: small screens, data saver, and slow connections get the light static image. */
+function chooseShowcaseMode(): Exclude<ShowcaseMode, "pending"> {
+  if (matchesMedia(LANDING_LIGHT_SHOWCASE_MEDIA)) return "light";
+  // The Network Information API only exists in Chromium.
+  const connection = (navigator as Navigator & { connection?: NetworkInformationHints }).connection;
+  if (connection?.saveData) return "light";
+  if (connection?.effectiveType && SLOW_CONNECTION_TYPES.includes(connection.effectiveType)) return "light";
+  return "model";
+}
+
+/** Runs the callback once the page has loaded and the browser is idle. Safari has no `requestIdleCallback`. */
+function whenBrowserIdle(callback: () => void) {
+  let cancelled = false;
+  let cancelPending: () => void = () => undefined;
+  const schedule = () => {
+    if (cancelled) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(callback, { timeout: SHOWCASE_IDLE_TIMEOUT_MS });
+      cancelPending = () => window.cancelIdleCallback(handle);
+      return;
+    }
+    const handle = window.setTimeout(callback, SHOWCASE_IDLE_FALLBACK_MS);
+    cancelPending = () => window.clearTimeout(handle);
+  };
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
+  return () => {
+    cancelled = true;
+    window.removeEventListener("load", schedule);
+    cancelPending();
+  };
+}
+
+/** Maps the showcase progress (0 hidden, 0.5 expanded, 1 departed) onto the static image. */
+function createLightShowcaseController(image: HTMLImageElement): DeviceShowcaseController {
+  return {
+    setProgress(progress) {
+      const expanded = Math.max(0, Math.min(1, progress * 2));
+      const leaving = Math.max(0, Math.min(1, (progress - 0.5) * 2));
+      image.style.opacity = `${expanded * (1 - leaving)}`;
+      image.style.transform = `scale(${0.8 + 0.2 * expanded + 0.25 * leaving})`;
+    },
+    cleanup() {
+      image.style.removeProperty("opacity");
+      image.style.removeProperty("transform");
+    },
+  };
+}
+
 export function LandingDeviceShowcase({
   progress,
   transitionDuration = 0,
+  loadRequested = false,
   onReady,
   onTransitionComplete,
 }: LandingDeviceShowcaseProps) {
-  const sceneContainer = useRef<HTMLDivElement>(null);
+  const canvasHost = useRef<HTMLDivElement>(null);
   const sceneController = useRef<DeviceShowcaseController | null>(null);
+  const modelFailureRef = useRef<(() => void) | null>(null);
   const [progressTransition] = useState(() => createLandingProgressTransitionDriver(progress));
   const callbacksRef = useRef({ onReady, onTransitionComplete });
   const readyNotifiedRef = useRef(false);
+  // Read once on the client; nothing rendered by the server depends on it.
+  const [mode, setMode] = useState<ShowcaseMode>(() =>
+    typeof window === "undefined" ? "pending" : chooseShowcaseMode(),
+  );
+  const [idleReached, setIdleReached] = useState(false);
   const [screenPortals, setScreenPortals] = useState<ScreenPortal[]>([]);
   const [sceneInitialized, setSceneInitialized] = useState(false);
   const [sceneError, setSceneError] = useState(false);
@@ -736,7 +1004,16 @@ export function LandingDeviceShowcase({
   }, [onReady, onTransitionComplete]);
 
   useEffect(() => {
-    const container = sceneContainer.current;
+    if (mode !== "model") return;
+    return whenBrowserIdle(() => setIdleReached(true));
+  }, [mode]);
+
+  const modelRequested = mode === "model" && (idleReached || loadRequested);
+  const lightRequested = mode === "light" && loadRequested;
+
+  useEffect(() => {
+    if (!modelRequested) return;
+    const container = canvasHost.current;
     if (!container) return;
 
     let disposed = false;
@@ -747,6 +1024,24 @@ export function LandingDeviceShowcase({
     const screenHosts = screenPortals.map(({ host }) => host);
     setScreenPortals(screenPortals);
 
+    const releaseModelScene = () => {
+      sceneController.current?.cleanup();
+      sceneController.current = null;
+      container.replaceChildren();
+      screenHosts.forEach((host) => host.remove());
+      setScreenPortals([]);
+      setSceneInitialized(false);
+    };
+    // The light image takes over when the model or its WebGL context is lost; it never switches back.
+    const switchToLight = () => {
+      if (disposed) return;
+      disposed = true;
+      progressTransition.cancelAnimation();
+      releaseModelScene();
+      setMode("light");
+    };
+    modelFailureRef.current = switchToLight;
+
     void Promise.all([
       import("three"),
       import("three/addons/renderers/CSS3DRenderer.js"),
@@ -754,9 +1049,7 @@ export function LandingDeviceShowcase({
       import("three/addons/libs/meshopt_decoder.module.js"),
     ])
       .then(async ([three, css3d, gltfLoader, meshoptDecoder]) => {
-        if (disposed) {
-          return;
-        }
+        if (disposed) return;
         try {
           const cleanupScene = await initializeDeviceShowcase(
             three,
@@ -765,6 +1058,7 @@ export function LandingDeviceShowcase({
             meshoptDecoder,
             container,
             screenHosts,
+            switchToLight,
           );
           if (disposed) {
             cleanupScene.cleanup();
@@ -774,40 +1068,54 @@ export function LandingDeviceShowcase({
           cleanupScene.setProgress(progressTransition.getCurrentProgress());
           setSceneInitialized(true);
         } catch {
-          if (disposed) return;
-          container.replaceChildren();
-          setSceneError(true);
+          switchToLight();
         }
       })
-      .catch(() => {
-        if (disposed) return;
-        container.replaceChildren();
-        setSceneError(true);
-      });
+      .catch(switchToLight);
 
     return () => {
       disposed = true;
+      modelFailureRef.current = null;
       progressTransition.cancelAnimation();
-      const cleanupScene = sceneController.current;
-      cleanupScene?.cleanup();
+      sceneController.current?.cleanup();
       sceneController.current = null;
       screenHosts.forEach((host) => host.remove());
       setScreenPortals([]);
     };
     // This scene is initialized once; animated scene transitions go through its controller.
+  }, [modelRequested, progressTransition]);
+
+  const lightImageRef = useRef<HTMLImageElement | null>(null);
+  const setLightImage = useCallback((image: HTMLImageElement | null) => {
+    lightImageRef.current = image;
+  }, []);
+  const handleLightImageLoad = useCallback(() => {
+    const image = lightImageRef.current;
+    if (!image) return;
+    const controller = createLightShowcaseController(image);
+    controller.setProgress(progressTransition.getCurrentProgress());
+    sceneController.current = controller;
+    setSceneInitialized(true);
   }, [progressTransition]);
+  const handleLightImageError = useCallback(() => {
+    sceneController.current = null;
+    setSceneInitialized(false);
+    setSceneError(true);
+  }, []);
 
   useEffect(() => {
     if (readyNotifiedRef.current) return;
-    if (sceneError || (sceneInitialized && screenPortals.length === showcaseDevices.length)) {
+    const modelReady = mode === "model" && sceneInitialized && screenPortals.length === showcaseDevices.length;
+    const lightReady = mode === "light" && sceneInitialized;
+    if (sceneError || modelReady || lightReady) {
       readyNotifiedRef.current = true;
       callbacksRef.current.onReady?.();
     }
-  }, [sceneError, sceneInitialized, screenPortals.length]);
+  }, [mode, sceneError, sceneInitialized, screenPortals.length]);
 
   useEffect(() => {
     const controller = sceneController.current;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     progressTransition.setTarget({
       progress,
       duration: transitionDuration,
@@ -818,7 +1126,8 @@ export function LandingDeviceShowcase({
         try {
           controller.setProgress(nextProgress);
         } catch {
-          setSceneError(true);
+          if (modelFailureRef.current) modelFailureRef.current();
+          else setSceneError(true);
         }
       },
       onComplete: () => callbacksRef.current.onTransitionComplete?.(),
@@ -827,7 +1136,6 @@ export function LandingDeviceShowcase({
 
   return (
     <div
-      ref={sceneContainer}
       className={styles.phoneScene}
       data-layout="showcase"
       data-device-count={showcaseDevices.length}
@@ -835,12 +1143,20 @@ export function LandingDeviceShowcase({
       role="img"
       aria-label={t("deviceShowcaseScreenReaderLabel")}
     >
+      <div ref={canvasHost} className={styles.phoneCanvasHost} />
       {sceneError && (
         <div className={styles.showcaseFallback} aria-hidden="true">
           <div className={styles.phoneFallbackFrame}>
             <DecorativeLandingHostedVaultScreen view="accounts" />
           </div>
         </div>
+      )}
+      {lightRequested && !sceneError && (
+        <LandingLightShowcaseImage
+          imageRef={setLightImage}
+          onLoad={handleLightImageLoad}
+          onError={handleLightImageError}
+        />
       )}
       {screenPortals.map(({ host, device }) =>
         createPortal(
@@ -937,6 +1253,7 @@ async function initializePhoneScene(
   gltfLoader: GltfLoaderRuntime,
   meshoptDecoder: MeshoptDecoderRuntime,
   container: HTMLDivElement,
+  sizeBox: HTMLElement,
   screenFrame: HTMLIFrameElement,
 ) {
   const phoneSource = await loadLandingModel("iphone", three, gltfLoader, meshoptDecoder);
@@ -1006,6 +1323,7 @@ async function initializePhoneScene(
 
   // Expose the projected chassis, not the smaller CSS3D screen, to journey layout.
   handsetBounds.setFromObject(handset);
+  const bodyTopY = handsetBounds.max.y;
   const bodyCorners: ThreeTypes.Vector3[] = [];
   for (const x of [handsetBounds.min.x, handsetBounds.max.x]) {
     for (const y of [handsetBounds.min.y, handsetBounds.max.y]) {
@@ -1047,7 +1365,12 @@ async function initializePhoneScene(
     height = nextHeight;
     pixelRatio = nextPixelRatio;
 
-    const cameraDistance = Math.max(16.5, (16.5 * 720) / height);
+    // CSS owns the phone size: the camera is fitted so the projected body fills the size box.
+    const cameraDistance = getLandingPhoneCameraDistance({
+      bodyTopY,
+      containerHeight: readLayoutHeight(container) ?? height,
+      boxHeight: readLayoutHeight(sizeBox) ?? 0,
+    });
     camera.position.set(0, cameraDistance, 0);
     camera.lookAt(0, 0, 0);
     camera.aspect = width / height;
@@ -1060,6 +1383,7 @@ async function initializePhoneScene(
 
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
+  resizeObserver.observe(sizeBox);
   resize();
 
   return {
@@ -1244,6 +1568,7 @@ async function initializeDeviceShowcase(
   meshoptDecoder: MeshoptDecoderRuntime,
   container: HTMLDivElement,
   screenHosts: HTMLElement[],
+  onContextLost: () => void,
 ): Promise<DeviceShowcaseController> {
   const laptopSource = await loadLandingModel("macbook", three, gltfLoader, meshoptDecoder);
   const scene = new three.Scene();
@@ -1286,6 +1611,11 @@ async function initializeDeviceShowcase(
   webglRenderer.toneMappingExposure = 0.78;
   webglRenderer.domElement.className = styles.phoneWebglCanvas;
   webglRenderer.domElement.setAttribute("aria-hidden", "true");
+  webglRenderer.domElement.addEventListener("webglcontextlost", (event) => {
+    // Without preventDefault the browser never offers a restored context; the light image replaces this scene.
+    event.preventDefault();
+    onContextLost();
+  });
 
   const cssRenderer = new CSS3DRenderer();
   cssRenderer.domElement.className = styles.phoneCss3dLayer;

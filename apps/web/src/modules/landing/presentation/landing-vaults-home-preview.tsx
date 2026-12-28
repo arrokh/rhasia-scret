@@ -105,15 +105,17 @@ function LandingVaultsHomePreviewScreen({
       const phoneRect = phoneUi.getBoundingClientRect();
       const passphraseRect = passphraseInput.getBoundingClientRect();
       const unlockRect = unlockButton.getBoundingClientRect();
+      // The preview may be scaled (the poster and fallback frames), while the cursor is positioned in layout pixels.
+      const scale = phoneUi.offsetWidth > 0 ? phoneRect.width / phoneUi.offsetWidth : 1;
       setPointerPoints({
-        start: { x: phoneRect.width - 42, y: phoneRect.height * 0.27 },
+        start: { x: phoneRect.width / scale - 42, y: (phoneRect.height / scale) * 0.27 },
         passphrase: {
-          x: passphraseRect.left - phoneRect.left + passphraseRect.width * 0.36,
-          y: passphraseRect.top - phoneRect.top + passphraseRect.height / 2,
+          x: (passphraseRect.left - phoneRect.left + passphraseRect.width * 0.36) / scale,
+          y: (passphraseRect.top - phoneRect.top + passphraseRect.height / 2) / scale,
         },
         unlock: {
-          x: unlockRect.left - phoneRect.left + unlockRect.width / 2,
-          y: unlockRect.top - phoneRect.top + unlockRect.height / 2,
+          x: (unlockRect.left - phoneRect.left + unlockRect.width / 2) / scale,
+          y: (unlockRect.top - phoneRect.top + unlockRect.height / 2) / scale,
         },
       });
     };

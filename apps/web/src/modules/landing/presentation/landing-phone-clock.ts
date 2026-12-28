@@ -6,7 +6,8 @@ import { formattingLocales, resolveLocale } from "@/i18n/config";
 
 export function useLandingPhoneClock() {
   const locale = resolveLocale(useLocale());
-  const [now, setNow] = useState(() => new Date());
+  // The server's clock and time zone differ from the visitor's, so the time is first rendered after mount.
+  const [now, setNow] = useState<Date | null>(null);
   const formatter = useMemo(
     () =>
       new Intl.DateTimeFormat(formattingLocales[locale], {
@@ -18,18 +19,14 @@ export function useLandingPhoneClock() {
   );
 
   useEffect(() => {
-    let intervalId: number | undefined;
-    const delayUntilNextMinute = 60_000 - (Date.now() % 60_000);
-    const timeoutId = window.setTimeout(() => {
+    let timeoutId: number | undefined;
+    const tick = () => {
       setNow(new Date());
-      intervalId = window.setInterval(() => setNow(new Date()), 60_000);
-    }, delayUntilNextMinute);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-      if (intervalId !== undefined) window.clearInterval(intervalId);
+      timeoutId = window.setTimeout(tick, 60_000 - (Date.now() % 60_000));
     };
+    timeoutId = window.setTimeout(tick, 0);
+    return () => window.clearTimeout(timeoutId);
   }, []);
 
-  return formatter.format(now);
+  return now ? formatter.format(now) : "";
 }

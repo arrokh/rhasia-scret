@@ -502,6 +502,7 @@ function LandingExperienceContent() {
         <LandingDeviceShowcase
           progress={showcaseTargetProgress}
           transitionDuration={showcaseTransitionDuration}
+          loadRequested={showShowcase}
           onReady={handleShowcaseReady}
           onTransitionComplete={handleShowcaseTransitionComplete}
         />

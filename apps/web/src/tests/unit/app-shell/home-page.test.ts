@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +13,11 @@ import LandingPage from "@/app/landing/page";
 describe("LandingPage", () => {
   it("presents the public product landing page with local and hosted Vault calls to action", async () => {
     const page = await LandingPage();
-    const markup = renderToStaticMarkup(createElement("div", null, page));
+    // The server-rendered phone poster contains the unlock preview, which reads the root QueryProvider.
+    const queryClient = new QueryClient();
+    const markup = renderToStaticMarkup(
+      createElement(QueryClientProvider, { client: queryClient }, createElement("div", null, page)),
+    );
 
     expect(markup).toContain("rhasia-");
     expect(markup).toContain("scret");

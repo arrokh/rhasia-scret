@@ -1,0 +1,33 @@
+{
+  "phone": {
+    "src": "/models/landing/v1/phone-poster.webp",
+    "width": 653,
+    "height": 1195,
+    "body": {
+      "left": 0.07112,
+      "top": 0.02264,
+      "width": 0.75378,
+      "height": 0.86997
+    },
+    "screen": {
+      "left": 0.05363,
+      "top": 0.04071,
+      "width": 0.89293,
+      "height": 0.91861
+    },
+    "bodyHeightRatio": 0.6229,
+    "bodyAspect": 0.47356
+  },
+  "showcase": {
+    "compact": {
+      "src": "/models/landing/v1/showcase-compact.webp",
+      "width": 780,
+      "height": 1688
+    },
+    "wide": {
+      "src": "/models/landing/v1/showcase-wide.webp",
+      "width": 1440,
+      "height": 900
+    }
+  }
+}

@@ -418,6 +418,83 @@
   pointer-events: none;
 }
 
+/* One source of phone size: the 3D camera is fitted to this box, and the poster fills it. */
+.phoneBodyBox {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  height: calc(var(--landing-phone-body-height-ratio) * 100%);
+  aspect-ratio: var(--landing-phone-body-aspect);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.phoneCanvasHost {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+/* The 3D layers fade in over the poster, which stays underneath until the fade is done. */
+.phoneCanvasHost[data-reveal="pending"] {
+  opacity: 0;
+}
+
+.phoneCanvasHost[data-reveal="fading"] {
+  opacity: 1;
+  transition: opacity 240ms ease-out;
+}
+
+.phonePoster {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .phonePoster {
+    display: block;
+  }
+}
+
+.phonePosterImage {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.phonePosterScreen {
+  position: absolute;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* Scale the 390x844 preview to the 3D screen rectangle without JavaScript, so server HTML is already right. */
+.phonePosterScreenContent {
+  transform-origin: 0 0;
+  transform: scale(tan(atan2(100cqw, 390px)), tan(atan2(100cqh, 844px)));
+}
+
+@supports not (transform: scale(tan(atan2(1px, 1px)))) {
+  .phonePosterScreen {
+    display: none;
+  }
+}
+
+.lightShowcaseImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  will-change: opacity, transform;
+}
+
 .phoneWebglCanvas,
 .phoneCss3dLayer {
   position: absolute !important;
@@ -845,6 +922,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .phoneCanvasHost[data-reveal="fading"] {
+    transition: none;
+  }
+
   .initialPhone[data-scene-step],
   .deviceShowcase,
   .heroOverlay {
