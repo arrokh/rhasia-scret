@@ -163,7 +163,9 @@
   "Home": {
     "landing": {
       "navigation": {
-        "label": "Navigasi utama"
+        "label": "Navigasi utama",
+        "start": "Mulai",
+        "startMenu": "Pilihan untuk memulai"
       },
       "eyebrow": "Open source · Local-first · Zero knowledge",
       "title": "Authenticator, sesuai pilihan Anda.",

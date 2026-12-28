@@ -66,7 +66,15 @@
       { "from": "returning", "trigger": "showcase-transition-complete", "to": "devices" },
       { "from": "devices", "trigger": "scroll-up", "to": "contracting" },
       { "from": "contracting", "trigger": "showcase-transition-complete", "to": "unlocked" },
-      { "from": "unlocked", "trigger": "scroll-up", "to": "locked" }
+      { "from": "unlocked", "trigger": "scroll-up", "to": "locked" },
+      { "from": "locked", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "unlocking", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "unlocked", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "expanding", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "devices", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "contracting", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "leaving", "trigger": "focus-below-intro", "to": "settled" },
+      { "from": "returning", "trigger": "focus-below-intro", "to": "settled" }
     ],
     "processingStates": ["unlocking", "expanding", "contracting", "leaving", "returning"],
     "input": {

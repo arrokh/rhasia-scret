@@ -94,4 +94,74 @@ describe("LandingExperience showcase readiness", () => {
     await act(async () => transitionComplete());
     expect(getSceneStep()).toBe("devices");
   });
+  it("jumps the intro to settled when keyboard focus reaches content below it", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => root?.render(createElement(LandingExperience)));
+
+    const getScene = () => container.querySelector<HTMLElement>("[data-landing-desktop-scene]");
+    expect(getScene()?.dataset.sceneStep).toBe("locked");
+
+    const heroLink = container.querySelector<HTMLElement>('[data-landing-intro-scroll] a[href="/local?from=landing"]');
+    await act(async () => heroLink?.focus());
+    expect(getScene()?.dataset.sceneStep).toBe("locked");
+
+    const finalCtaLink = container.querySelector<HTMLElement>('[data-slot="landing-final-cta"] a');
+    if (!finalCtaLink) throw new Error("Expected the final call-to-action link.");
+    await act(async () => finalCtaLink.focus());
+
+    expect(getScene()?.dataset.sceneStep).toBe("settled");
+    expect(getScene()?.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("keeps the intro step when focus moves into a portaled header menu", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => root?.render(createElement(LandingExperience)));
+
+    const menu = document.createElement("div");
+    menu.setAttribute("data-landing-input-exempt", "");
+    const item = document.createElement("a");
+    item.href = "/local?from=landing";
+    menu.append(item);
+    document.body.append(menu);
+    await act(async () => item.focus());
+
+    expect(container.querySelector<HTMLElement>("[data-landing-desktop-scene]")?.dataset.sceneStep).toBe("locked");
+  });
+
+  it("keeps the intro step when focus moves into portaled UI outside the landing page", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => root?.render(createElement(LandingExperience)));
+
+    // The locale switcher's menu and confirmation dialog are portaled to the end of <body>, outside <main>.
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const confirm = document.createElement("button");
+    dialog.append(confirm);
+    document.body.append(dialog);
+    await act(async () => confirm.focus());
+
+    expect(container.querySelector<HTMLElement>("[data-landing-desktop-scene]")?.dataset.sceneStep).toBe("locked");
+    dialog.remove();
+  });
+
+  it("exposes exactly one h1 with the hero title, even before the hero card is visible", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+
+    await act(async () => root?.render(createElement(LandingExperience)));
+
+    const headings = container.querySelectorAll("h1");
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.closest("[aria-hidden='true']")).toBeNull();
+  });
 });

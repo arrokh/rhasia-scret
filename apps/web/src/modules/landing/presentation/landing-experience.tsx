@@ -31,6 +31,10 @@ function isProcessingStep(step: LandingSceneStep) {
   return input.ignoreDuringProcessing && processingStates.includes(step);
 }
 
+function isInputExemptTarget(target: EventTarget | null) {
+  return target instanceof Element && target.closest("[data-landing-input-exempt]") !== null;
+}
+
 export function LandingExperience() {
   return (
     <LandingPhoneStoryProvider>
@@ -173,6 +177,20 @@ function LandingExperienceContent() {
     return;
   }, [setSceneStepValue]);
 
+  const skipIntroToSettled = useCallback(() => {
+    const targetStep = getSceneTransition(sceneStepRef.current, "focus-below-intro");
+    if (!targetStep) return;
+    if (sceneStepTimerRef.current !== null) {
+      window.clearTimeout(sceneStepTimerRef.current);
+      sceneStepTimerRef.current = null;
+    }
+    setHeroVisible(false);
+    setShowInitialPhone(false);
+    setShowShowcase(true);
+    setShowcaseTargetProgress(1);
+    setSceneStepValue(targetStep);
+  }, [setSceneStepValue]);
+
   const triggerPreviousStep = useCallback(() => {
     const currentStep = sceneStepRef.current;
     if (currentStep === "locked") return;
@@ -272,7 +290,7 @@ function LandingExperienceContent() {
       releaseWheelGestureSoon();
     };
     const blockProcessingInput = (event: Event) => {
-      if (!isTransitioning()) return;
+      if (!isTransitioning() || isInputExemptTarget(event.target)) return;
       if (event.type === "keydown") {
         const keyboardEvent = event as KeyboardEvent;
         if (getKeyboardDirection(keyboardEvent) === 0 || isInteractiveKeyboardTarget(keyboardEvent)) return;
@@ -330,7 +348,7 @@ function LandingExperienceContent() {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || isInputExemptTarget(event.target)) return;
       const direction = getKeyboardDirection(event);
       if (direction === 0 || isInteractiveKeyboardTarget(event)) return;
       if (canScrollContentInDirection(event.target, direction)) return;
@@ -374,6 +392,13 @@ function LandingExperienceContent() {
       triggerPreviousStep();
     };
     const handleTouchEnd = () => resetTouchGesture();
+    const handleFocusIn = (event: FocusEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || !sceneSection || sceneSection.contains(target)) return;
+      // Portaled menus and dialogs sit after the scene in the DOM but are not page content below the intro.
+      if (!sceneSection.closest("main")?.contains(target) || isInputExemptTarget(target)) return;
+      if (sceneSection.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) skipIntroToSettled();
+    };
     const keepIntroAtTop = () => {
       if (sceneStepRef.current !== "settled" && window.scrollY > 0) {
         window.scrollTo({ top: 0, behavior: "instant" });
@@ -390,6 +415,7 @@ function LandingExperienceContent() {
     window.addEventListener("touchend", handleTouchEnd, { passive: true });
     window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
     window.addEventListener("scroll", keepIntroAtTop, { passive: true });
+    window.addEventListener("focusin", handleFocusIn);
     sceneSection?.setAttribute("data-input-ready", "true");
     return () => {
       for (const eventName of blockedEvents) {
@@ -402,9 +428,10 @@ function LandingExperienceContent() {
       window.removeEventListener("touchend", handleTouchEnd);
       window.removeEventListener("touchcancel", handleTouchEnd);
       window.removeEventListener("scroll", keepIntroAtTop);
+      window.removeEventListener("focusin", handleFocusIn);
       sceneSection?.setAttribute("data-input-ready", "false");
     };
-  }, [triggerNextStep, triggerPreviousStep]);
+  }, [skipIntroToSettled, triggerNextStep, triggerPreviousStep]);
 
   useEffect(() => {
     return () => {
@@ -434,7 +461,8 @@ function LandingExperienceContent() {
 
   return (
     <main className={experienceStyles.page}>
-      <LandingHeader githubLabel={t("github")} />
+      <LandingHeader githubLabel={t("github")} sceneStep={sceneStep} />
+      <h1 className="sr-only">{t("title")}</h1>
       <div
         data-landing-primary-phone
         className={styles.initialPhone}
@@ -512,7 +540,9 @@ function LandingExperienceContent() {
             tabIndex={0}
           >
             <p className={experienceStyles.eyebrow}>{t("eyebrow")}</p>
-            <h1 className={`${experienceStyles.heroTitle} ${styles.sceneHeroTitle}`}>{t("title")}</h1>
+            <p className={`${experienceStyles.heroTitle} ${styles.sceneHeroTitle}`} aria-hidden="true">
+              {t("title")}
+            </p>
             <p className={`${experienceStyles.heroDescription} ${styles.sceneHeroDescription}`}>{t("description")}</p>
             <div className={`${experienceStyles.heroActions} ${styles.sceneHeroActions}`}>
               <div className={`${experienceStyles.heroButtonRow} ${styles.sceneHeroButtonRow}`}>

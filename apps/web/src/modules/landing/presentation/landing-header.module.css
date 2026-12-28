@@ -37,8 +37,28 @@
   gap: 0.5rem;
 }
 
-.actions :global([data-slot="dropdown-menu-trigger"]) {
+.wideCtas {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.narrowCta {
+  display: flex;
+}
+
+.locale :global([data-slot="dropdown-menu-trigger"]) {
   min-height: 3rem;
+}
+
+@media (min-width: 46rem) {
+  .wideCtas {
+    display: flex;
+  }
+
+  .narrowCta {
+    display: none;
+  }
 }
 
 @media (max-width: 639px) {
@@ -50,14 +70,14 @@
     gap: 0.25rem;
   }
 
-  .actions :global([data-slot="dropdown-menu-trigger"]) {
+  .locale :global([data-slot="dropdown-menu-trigger"]) {
     width: 3rem;
     min-width: 3rem;
     height: 3rem;
     padding: 0;
   }
 
-  .actions :global([data-slot="dropdown-menu-trigger"]) > span {
+  .locale :global([data-slot="dropdown-menu-trigger"]) > span {
     display: none;
   }
 }

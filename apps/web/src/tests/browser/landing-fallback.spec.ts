@@ -26,3 +26,31 @@ test("keeps local-vault navigation usable by keyboard when landing models fail",
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/local\?from=landing$/);
 });
+
+for (const phase of ["at page load", "during a transition"] as const) {
+  test(`opens Local Vault from the header start menu by keyboard ${phase}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Reduced motion shortens the unlock demo too much to act while it is still running.
+    await page.emulateMedia({ reducedMotion: phase === "at page load" ? "reduce" : "no-preference" });
+    await page.route("**/models/landing/*.glb", (route) => route.abort());
+
+    await page.goto("/landing");
+    const scene = page.locator("[data-landing-desktop-scene]:visible");
+    await expect(scene).toHaveAttribute("data-input-ready", "true", { timeout: 20_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Authenticator, sesuai pilihan Anda." })).toHaveCount(1);
+    if (phase === "during a transition") {
+      await page.keyboard.press("PageDown");
+      await expect(scene).toHaveAttribute("aria-busy", "true");
+    }
+
+    const startMenu = page.locator("[data-landing-header]").getByRole("button", { name: "Mulai" });
+    await startMenu.focus();
+    await expect(startMenu).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const localVaultItem = page.getByRole("menuitem", { name: "Coba Local Vault" });
+    await expect(localVaultItem).toBeFocused();
+    if (phase === "during a transition") expect(await scene.getAttribute("aria-busy")).toBe("true");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/local\?from=landing$/);
+  });
+}
