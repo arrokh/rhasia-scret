@@ -193,9 +193,17 @@
     animation: account-card-shake 280ms ease-in-out;
   }
 
+  /* Every landing section (header, journey, final call to action, footer) shares these edges. */
   .landing-shell {
-    width: min(100% - 2rem, 76rem);
+    --landing-gutter: 1rem;
+    width: min(100% - 2 * var(--landing-gutter), 76rem);
     margin-inline: auto;
+  }
+
+  @media (max-width: 720px) {
+    .landing-shell {
+      --landing-gutter: 0.625rem;
+    }
   }
 
   .landing-page {

@@ -24,6 +24,11 @@
       "openLocalVault": "Buka Brankas Lokal",
       "openOffline": "Buka snapshot luring"
     },
+    "notFound": {
+      "title": "Halaman tidak ditemukan",
+      "description": "Alamat ini tidak ada atau sudah dipindahkan.",
+      "home": "Kembali ke beranda"
+    },
     "contextualHelp": {
       "open": "Buka panduan: {topic}",
       "close": "Tutup panduan",
@@ -163,7 +168,9 @@
   "Home": {
     "landing": {
       "navigation": {
-        "label": "Navigasi utama"
+        "label": "Navigasi utama",
+        "start": "Mulai",
+        "startMenu": "Pilihan untuk memulai"
       },
       "eyebrow": "Open source · Local-first · Zero knowledge",
       "title": "Authenticator, sesuai pilihan Anda.",

@@ -17,23 +17,26 @@ describe("browser-delivery security boundaries", () => {
     expect(config).toContain("frame-src 'self'");
     expect(config).toContain("frame-ancestors 'none'");
     expect(config).toContain("Cache-Control");
-    const layout = read("src/app/layout.tsx");
-    expect(layout).not.toContain("cloudflareinsights.com");
-    expect(layout).toContain("BrowserAnalyticsBootstrap");
-    expect(layout).toContain('readRuntimePublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN")');
-    expect(layout).not.toMatch(/process\.env\.NEXT_PUBLIC_(?:POSTHOG|CLOUDFLARE_WEB_ANALYTICS)/);
-    const proxy = read("src/proxy.ts");
-    expect(proxy).toContain('readRuntimePublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN")');
-    expect(proxy).not.toMatch(/process\.env\.NEXT_PUBLIC_(?:POSTHOG|CLOUDFLARE_WEB_ANALYTICS)/);
+    const document = read("src/shared/presentation/app-document.tsx");
+    expect(document).not.toContain("cloudflareinsights.com");
+    expect(document).toContain("BrowserAnalyticsBootstrap");
+    expect(document).toContain('readRuntimePublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN")');
+    expect(document).not.toMatch(/process\.env\.NEXT_PUBLIC_(?:POSTHOG|CLOUDFLARE_WEB_ANALYTICS)/);
+    expect(read("src/proxy.ts")).toContain(
+      "createContentSecurityPolicy(request.nextUrl.pathname, { nonce }, process.env)",
+    );
+    const policy = read("src/shared/infrastructure/content-security-policy.ts");
+    expect(policy).toContain('readPublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN")');
+    expect(policy).not.toMatch(/process\.env\.NEXT_PUBLIC_(?:POSTHOG|CLOUDFLARE_WEB_ANALYTICS)/);
   });
 
   it("avoids preloading non-critical analytics and font resources", () => {
-    const layout = read("src/app/layout.tsx");
+    const layout = read("src/shared/presentation/app-document.tsx");
     expect(layout).toContain(
       'const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", preload: false });',
     );
     expect(layout).toContain(
-      'const robotoMono = Roboto_Mono({ subsets: ["latin"], variable: "--font-roboto-mono", preload: false });',
+      'const robotoMono = Roboto_Mono({ subsets: ["latin"], weight: "600", variable: "--font-roboto-mono", preload: false });',
     );
     expect(layout).not.toContain("next/script");
     expect(layout).not.toContain('type="module"');
@@ -81,7 +84,7 @@ describe("browser-delivery security boundaries", () => {
   });
 
   it("does not expose the browser smoke fixture in production", () => {
-    const smokePage = read("src/app/smoke/page.tsx");
+    const smokePage = read("src/app/(app)/smoke/page.tsx");
     expect(smokePage).toContain('process.env.NODE_ENV === "production"');
     expect(smokePage).toContain("notFound()");
   });

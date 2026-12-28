@@ -4,11 +4,12 @@ import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { parseClientReferenceManifest } from "./client-reference-manifest";
 
+// Request-rendered pages live in the `(app)` route group (ADR-0067).
 const routeManifests = {
-  "/vaults": "server/app/vaults/page_client-reference-manifest.js",
-  "/vaults/manage": "server/app/vaults/manage/page_client-reference-manifest.js",
-  "/vaults/manage/[vaultId]": "server/app/vaults/manage/[vaultId]/page_client-reference-manifest.js",
-  "/vaults/accounts/new": "server/app/vaults/accounts/new/page_client-reference-manifest.js",
+  "/vaults": "server/app/(app)/vaults/page_client-reference-manifest.js",
+  "/vaults/manage": "server/app/(app)/vaults/manage/page_client-reference-manifest.js",
+  "/vaults/manage/[vaultId]": "server/app/(app)/vaults/manage/[vaultId]/page_client-reference-manifest.js",
+  "/vaults/accounts/new": "server/app/(app)/vaults/accounts/new/page_client-reference-manifest.js",
 } as const;
 
 const budgets = {

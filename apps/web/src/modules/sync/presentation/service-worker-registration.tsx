@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { beginPwaUpdateLock, cancelPwaUpdateLock, subscribeToLocalVaultLock } from "@/modules/sync";
+import {
+  beginPwaUpdateLock,
+  cancelPwaUpdateLock,
+  subscribeToLocalVaultLock,
+} from "../infrastructure/browser-vault-lock";
 import { StatusBanner } from "@/shared/presentation/app-ui";
 
 export const offlineNavigationDetectedMessage = "RHSIA_OFFLINE_NAVIGATION_DETECTED";

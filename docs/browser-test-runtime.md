@@ -10,7 +10,7 @@ Test scope follows [core-flow testing policy](core-flow-testing.md): protect fun
 
 1. Core-flow smoke coverage: the explicit `smokeBrowserSpecs` allowlist in `playwright.config.ts`, Chromium in hosted CI. This includes authentication entry/guards, functional locale/keyboard/touch behavior, local Vault/archive operations, passkey/PWA handoff, and security boundaries—not cosmetic geometry or landing-animation matrices.
 2. Real encrypted workflows: `playwright.e2e.config.ts`, all Personal Vault, Shared Vault, recovery, passkey, localization, and client-only crypto workflows, Chromium in hosted CI.
-3. Production PWA coverage: `playwright.pwa.config.ts`, the offline PWA spec and the Chromium project used by hosted CI.
+3. Production coverage: `playwright.pwa.config.ts`, the offline PWA spec, the static landing spec (ADR-0067) and the Chromium project used by hosted CI.
 
 Firefox and WebKit are intentionally deferred and commented out of both the CI workflow matrix and Playwright project configuration. No Firefox or WebKit test is expected for this support focus.
 
@@ -32,7 +32,7 @@ CI and the required local gate focus on Chromium. Firefox and WebKit are comment
 | ------------------- | ------------------ | --------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Smoke               | allocated base     | `.next/browser-smoke` | Explicit core-flow allowlist in `playwright.config.ts`; gate inventory includes both `.spec.ts` and `.spec.mts` |
 | Encrypted workflows | allocated base + 1 | `.next/browser-e2e`   | `encrypted-vault-workflows`                                                                                     |
-| Production PWA      | allocated base     | `.next`               | `offline-pwa`                                                                                                   |
+| Production PWA      | allocated base     | `.next`               | `offline-pwa`, `static-landing`                                                                                 |
 
 The suite runner deletes its isolated development output before and after every run. In the default concurrent mode, the gate waits for both development stages before starting the PWA stage and terminates the sibling when either fails. In sequential mode, it fails fast before starting the next stage. Both modes preserve the existing non-zero failure semantics and run the same coverage. The coverage inventory, port allocation, and complete CI suite/browser matrix are enforced by `src/tests/unit/architecture/browser-test-gate-inventory.test.ts` and the browser-port unit tests. Navigation performance remains an explicit `pnpm run test:performance` check, sequentially after production PWA tests on their dedicated runner. Neither shares a database with another CI job.
 

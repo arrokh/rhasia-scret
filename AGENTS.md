@@ -21,7 +21,7 @@
 
 - Use bounded contexts under `apps/web/src/modules/<context>/{domain,application,infrastructure,presentation}`. Platform-neutral client workflows belong in a named `packages/*` capability package with a public entry point.
 - Keep `apps/web/src/app` exclusively for recognized Next.js App Router convention files and file-based metadata assets. Move page support implementations, loaders, preview harnesses, fixtures, and styles into their owning context presentation or shared presentation module; do not add route-local `_components`, `components`, client, or helper files under `app`. Consume them through a context public entry point. Follow `docs/app-router-composition.md`.
-- Treat `apps/web/src/app/ui-preview/**` as first-class development preview routes. When changing shared app-shell, footer, navigation, form, state, or localization behavior, inspect every affected preview route and update its route composition, preview harness, fixtures, and matching tests so the preview reflects the correct production implementation. Keep preview-only data synthetic and ciphertext-free.
+- Treat `apps/web/src/app/(app)/ui-preview/**` as first-class development preview routes. When changing shared app-shell, footer, navigation, form, state, or localization behavior, inspect every affected preview route and update its route composition, preview harness, fixtures, and matching tests so the preview reflects the correct production implementation. Keep preview-only data synthetic and ciphertext-free.
 - Web domain code under `apps/web/src` must not import Next.js, React, Prisma, browser APIs, or HTTP types. Platform-neutral packages must not import either application or platform APIs.
 - Cross-context access goes through each module's public API; do not reach into another module's internals. `apps/web` and `apps/api` may consume named shared packages but shared packages may not depend on either app.
 - Keep route handlers thin: validate input, invoke an application use case, and map errors to HTTP.
@@ -65,7 +65,7 @@
 
 ### Visual and design consistency
 
-- Before changing presentation, inspect the target screen, sibling routes, and relevant `apps/web/src/app/ui-preview/**` compositions. Reuse shared components and design tokens instead of adding one-off styling.
+- Before changing presentation, inspect the target screen, sibling routes, and relevant `apps/web/src/app/(app)/ui-preview/**` compositions. Reuse shared components and design tokens instead of adding one-off styling.
 - Keep peer actions in a section header, toolbar, or action group on the same size tier and alignment. The shared Button contract is documented in `docs/ui-design-consistency.md`; standard labeled and icon-only actions both use 48px geometry (`default` and `icon`). Use compact sizes only when the whole peer group is intentionally compact.
 - Reuse `SurfaceCard` for card shells and `SURFACE_CARD_CONTENT_PADDING_CLASS` for matching primary-card content insets. When equivalent pages are compared, keep the card surface and responsive content padding identical. Review appearance directly; add automated coverage only when a mismatch prevents a core action.
 - Keep loading placeholders aligned with their resolved page headers and cards: preserve back/action slots, button dimensions, content insets, and major section heights. Use route-specific skeleton variants where header structure differs. Test loading behavior when it blocks a core flow or exposes sensitive state, rather than locking pixel geometry.

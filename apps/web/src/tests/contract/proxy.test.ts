@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { createAuthProxy, isProtectedPagePath } from "@/proxy";
+import { config, createAuthProxy, isProtectedPagePath } from "@/proxy";
+import { publicPathname } from "@/i18n/config";
 import { createIdentityProxyVerifier } from "@/modules/identity/proxy";
 
 afterEach(() => {
@@ -114,6 +115,44 @@ describe("authentication proxy contract", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("leaves the prerendered landing page to its static rewrite and CSP (ADR-0067)", () => {
+    const matcher = new RegExp(`^${config.matcher[0]}$`);
+    expect(matcher.test("/landing")).toBe(false);
+    for (const path of ["/", "/sign-in", "/vaults", "/landing/details", "/id/landing", "/en/landing"]) {
+      expect(matcher.test(path)).toBe(true);
+    }
+  });
+
+  it.each(["/id/landing", "/en/landing", "/en", "/id/landing/extra"])(
+    "sends the internal landing variant path %s to the application 404 page",
+    async (path) => {
+      const verifySession = vi.fn().mockResolvedValue(true);
+      const response = await createAuthProxy(verifySession)(request(path));
+      expect(response.headers.get("x-middleware-rewrite")).toBe("https://vault.example.test/_internal-locale-variant");
+      expect(response.headers.get("x-middleware-request-x-nonce")).toBeTruthy();
+      expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      expect(verifySession).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["/id/landing", "/landing"],
+    ["/en/landing", "/landing"],
+    ["/en", "/"],
+    ["/landing", "/landing"],
+    ["/identity", "/identity"],
+  ])("renders the internal variant path %s as its public path %s", (internal, visible) => {
+    expect(publicPathname(internal)).toBe(visible);
+  });
+
+  it("keeps request headers from overriding the cookie locale", async () => {
+    const response = await createAuthProxy(async () => false)(
+      new NextRequest("https://vault.example.test/sign-in", { headers: { "x-next-intl-locale": "en" } }),
+    );
+    expect(response.headers.get("x-middleware-override-headers")?.split(",")).not.toContain("x-next-intl-locale");
+    expect(response.headers.get("x-middleware-request-x-next-intl-locale")).toBeNull();
   });
 
   it("allows analytics CSP sources only on exact configured public pages", async () => {

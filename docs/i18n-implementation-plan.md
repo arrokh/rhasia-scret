@@ -12,7 +12,7 @@ Apply [core-flow testing policy](core-flow-testing.md) when maintaining this pla
 
 ## Current state
 
-- `apps/web/src/app/layout.tsx` resolves `<html lang>` and localized metadata.
+- `apps/web/src/app/(app)/layout.tsx` resolves `<html lang>` and localized metadata from the cookie for every request-rendered route. `apps/web/src/app/[locale]/layout.tsx` does the same for the two prerendered `/landing` variants, which `next.config.ts` selects by the same cookie ([ADR-0067](adr/0067-static-landing-page-csp.md)).
 - `apps/web/src/app/manifest.ts` resolves the localized `lang` and description.
 - The web app uses `next-intl` in the permitted composition and presentation layers, with typed `apps/web/messages/id.json` / `apps/web/messages/en.json` catalogs at exact key parity.
 - Localized metadata, manifest fields, accessibility text, validation/errors, development previews, browser coverage, and read-only offline surfaces are part of the current parity contract.
@@ -49,11 +49,14 @@ apps/web/messages/
   en.json                       # exact English key parity
 apps/web/src/i18n/
   config.ts                     # locales, default, cookie name, validation/mapping
-  request.ts                    # request-scoped locale and selected messages
-  locale-provider.tsx           # selected next-intl client provider
+  request.ts                    # request-scoped locale (explicit for prerendered routes, else cookie) and messages
+  static-locale.ts              # locale from the internal [locale] segment of prerendered routes
+  client-message-scopes.ts      # per-route client message namespaces and pickMessages
+  scoped-messages-provider.tsx  # server provider that sends one scope's messages to the browser
   locale-switcher.tsx           # accessible cookie + refresh behavior
 apps/web/src/types/next-intl.d.ts # AppConfig Locale/Messages augmentation
-apps/web/src/app/layout.tsx    # resolved lang and provider
+apps/web/src/app/(app)/layout.tsx    # cookie-resolved lang and provider
+apps/web/src/app/[locale]/layout.tsx # prerendered /landing variants (ADR-0067)
 apps/web/src/app/manifest.ts   # localized description/lang
 ```
 
@@ -80,7 +83,7 @@ Keys describe meaning rather than source text, for example `VaultManagement.dest
 
 1. `src/i18n/request.ts` reads `RHSIA_LOCALE` through `cookies()`.
 2. `resolveLocale` accepts only `id` or `en`; a missing, malformed, or unsupported value falls back to `id`.
-3. The root layout sets `<html lang={locale}>` and passes only the selected catalog to `NextIntlClientProvider`.
+3. The root layout sets `<html lang={locale}>` and wraps the app shell in `ScopedMessagesProvider` with the `root` scope. Each top-level page segment has a `layout.tsx` that wraps its children in the provider for its own scope. A scope lists the message namespaces (for example `Common` or `Home.landing`) that the client components under it use, so the browser receives only the selected locale's copy for that route. A nested provider replaces its parent's messages, so every segment scope repeats shared namespaces such as `Common`. The `client-message-scopes` architecture test derives each list from imports and prints the expected value when a list is stale. Locale and time zone are inherited from `request.ts`.
 4. Server components use `getTranslations`/`getFormatter`; client components use `useTranslations`/`useFormatter`.
 5. The language switcher writes the validated cookie and calls `router.refresh()` so server and client component copy change together without changing the URL.
 6. When a service worker controls the page, an online locale switch asks it to re-fetch `/offline` with credentials and replace the cached offline shell. Increment the static cache version when this behavior ships.

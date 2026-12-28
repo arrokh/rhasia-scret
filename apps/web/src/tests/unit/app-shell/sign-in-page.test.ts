@@ -24,7 +24,7 @@ vi.mock("@/modules/identity/presentation/email-sign-in-form", () => ({
     }),
 }));
 
-import SignInPage from "@/app/sign-in/page";
+import SignInPage from "@/app/(app)/sign-in/page";
 
 beforeEach(() => {
   vi.stubEnv("AUTH_BACKEND", "passwordless");

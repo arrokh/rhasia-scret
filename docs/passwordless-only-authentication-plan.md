@@ -36,7 +36,7 @@ When passwordless is enabled, the hosted sign-in form remains email-only. Local 
 
 ## Implemented behavior
 
-- `apps/web/src/app/sign-in/page.tsx` renders the email-link form only for `passwordless`, keeps the hosted-auth-disabled state for `none`, and retains distinct Local Vault and Offline links in both modes.
+- `apps/web/src/app/(app)/sign-in/page.tsx` renders the email-link form only for `passwordless`, keeps the hosted-auth-disabled state for `none`, and retains distinct Local Vault and Offline links in both modes.
 - Passwordless web/PWA/native flows remain unchanged: one-time magic-link challenges, Turnstile and rate limits, database-backed sessions, browser assertions, native refresh rotation, installed-PWA handoff, and Account Deletion OTP reauthentication.
 - API and web runtime/deployment configuration accepts only `none` and `passwordless`; `oidc` fails closed. OIDC adapters, callbacks, and OIDC-only Account Deletion reauthentication are removed.
 - `ExternalIdentity` and the `ApplicationUser` relationship remain provider-neutral. Passwordless continues using issuer `rhasia:passwordless`; the schema, uniqueness constraints, and user IDs are unchanged.

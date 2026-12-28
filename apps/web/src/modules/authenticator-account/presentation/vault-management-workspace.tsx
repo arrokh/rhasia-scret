@@ -5,10 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { ALL_ACCOUNT_PERMISSIONS, SecureShareLinkRedemption } from "@/modules/vault-membership";
+import { SecureShareLinkRedemption } from "@/modules/vault-membership";
 import {
   PersonalVaultDetails,
-  SharedVaultCreator,
   SharedVaultDetails,
   SharedVaultDirectory,
   type PersonalVaultSummary,
@@ -19,6 +18,7 @@ import { StatusBanner } from "@/shared/presentation/app-ui";
 import { useDeleteEncryptedAuthenticatorAccountMutation } from "./hooks/use-authenticator-account-mutations";
 import { AuthenticatorAccountManagerDialog } from "./authenticator-account-manager-dialog";
 import { useUnlockedVaultWorkspace } from "./unlocked-vault-workspace-provider";
+import { ReadOnlyWorkspaceNotice } from "./read-only-workspace-notice";
 import { VaultWorkspaceUnlock } from "./vault-workspace-unlock";
 import { subscribeToLocalVaultLock, type WorkspaceAuthenticatorAccount } from "@/modules/sync";
 
@@ -286,68 +286,8 @@ export function InvitationRedemptionWorkspace({ personalVaultId }: { personalVau
   );
 }
 
-export function SharedVaultCreationWorkspace({
-  personalVaultId,
-  previewOnly = false,
-  initialName,
-}: {
-  personalVaultId: string;
-  previewOnly?: boolean;
-  initialName?: string;
-}) {
-  const router = useRouter();
-  const { workspace, setWorkspace } = useUnlockedVaultWorkspace();
-  if (!workspace) return <VaultWorkspaceUnlock personalVaultId={personalVaultId} onUnlocked={setWorkspace} />;
-  if (workspace.syncState !== "CURRENT") return <ReadOnlyWorkspaceNotice />;
-  return (
-    <div className="p-5 sm:p-6">
-      <SharedVaultCreator
-        userEncryptionPublicKey={workspace.userEncryptionPublicKey}
-        profileId={workspace.profileId}
-        previewOnly={previewOnly}
-        initialName={initialName}
-        onCreated={(vault) => {
-          setWorkspace((current) =>
-            current
-              ? {
-                  ...current,
-                  vaults: [
-                    ...current.vaults,
-                    {
-                      ...vault,
-                      type: "SHARED",
-                      role: "OWNER",
-                      keyVersion: 1,
-                      effectiveAccountPermissions: {
-                        permissions: ALL_ACCOUNT_PERMISSIONS,
-                        sources: { canAddAccounts: "OWNER", canEditAccounts: "OWNER", canDeleteAccounts: "OWNER" },
-                      },
-                    },
-                  ],
-                }
-              : current,
-          );
-          router.push(`/vaults/manage/${encodeURIComponent(vault.id)}`);
-        }}
-      />
-    </div>
-  );
-}
-
 function isPermissionChange(error: unknown): boolean {
   return error instanceof BrowserApiError && error.status === 403 && error.code === "account_permission_required";
-}
-
-function ReadOnlyWorkspaceNotice() {
-  const t = useTranslations("AuthenticatorAccount.workspace");
-  return (
-    <div className="grid gap-4 p-5 sm:p-6">
-      <StatusBanner tone="offline">{t("readOnly")}</StatusBanner>
-      <Button variant="outline" asChild>
-        <Link href="/vaults">{t("backReadOnly")}</Link>
-      </Button>
-    </div>
-  );
 }
 
 function personalVaultSummary(

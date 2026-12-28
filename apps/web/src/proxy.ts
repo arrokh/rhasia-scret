@@ -3,13 +3,13 @@ import { logWebServerEvent, requestId } from "@/shared/infrastructure/server-log
 import { createIdentityProxyVerifier, type SetAuthCookies } from "@/modules/identity/proxy";
 import type { ProxySessionVerification } from "@/modules/identity/infrastructure/proxy-session-verifier";
 import { DEFAULT_AUTH_RETURN_PATH, INVITATION_AUTH_RETURN_PATH } from "@/modules/identity/application/auth-return-path";
-import { isAnalyticsPublicRoute } from "@/shared/infrastructure/analytics-route-policy";
+import { createContentSecurityPolicy } from "@/shared/infrastructure/content-security-policy";
+import { isInternalLocaleVariantPath, localeOverrideRequestHeader } from "@/i18n/config";
 type VerifySession = (request: NextRequest, setAuthCookies: SetAuthCookies) => Promise<ProxySessionVerification>;
 
 const PROTECTED_PAGE_PATHS = ["/totp", "/vaults"] as const;
-const cloudflareTurnstileHost = "https://challenges.cloudflare.com";
-const cloudflareAnalyticsScriptHost = "https://static.cloudflareinsights.com";
-const cloudflareAnalyticsConnectHost = "https://cloudflareinsights.com";
+/** Matches no route, so internal paths get the same 404 page as any unknown URL. */
+const INTERNAL_PATH_NOT_FOUND_TARGET = "/_internal-locale-variant";
 const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "origin",
   "X-Content-Type-Options": "nosniff",
@@ -21,65 +21,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Permitted-Cross-Domain-Policies": "none",
 };
 
-function readRuntimePublicValue(name: string): string | undefined {
-  const value = process.env[name]?.trim();
-  return value || undefined;
-}
-
-function createCsp(nonce: string, pathname: string): string {
-  const developmentScriptPolicy = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
-  const publicAnalyticsRoute = isAnalyticsPublicRoute(pathname);
-  const posthogHost = readRuntimePublicValue("NEXT_PUBLIC_POSTHOG_HOST");
-  const posthogEnabled = Boolean(readRuntimePublicValue("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN") && posthogHost);
-  const cloudflareAnalyticsEnabled = Boolean(readRuntimePublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN"));
-  const posthogAssetsHost = posthogHost?.replace(/:\/\/([a-z0-9-]+)\.i\./, "://$1-assets.i.");
-  const analyticsScriptSources = publicAnalyticsRoute
-    ? [
-        posthogEnabled ? posthogAssetsHost : undefined,
-        cloudflareAnalyticsEnabled ? cloudflareAnalyticsScriptHost : undefined,
-      ]
-    : [];
-  const analyticsConnectSources = publicAnalyticsRoute
-    ? [
-        posthogEnabled ? posthogHost : undefined,
-        cloudflareAnalyticsEnabled ? cloudflareAnalyticsConnectHost : undefined,
-      ]
-    : [];
-  // Next.js can omit a nonce from dynamically inserted chunk elements; keep inline scripts nonced while allowing immutable same-origin chunks.
-  const scriptElementPolicy = [
-    `script-src-elem 'self' 'nonce-${nonce}'`,
-    ...analyticsScriptSources,
-    cloudflareTurnstileHost,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  return [
-    "default-src 'self'",
-    [
-      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval'${developmentScriptPolicy}`,
-      ...analyticsScriptSources,
-      cloudflareTurnstileHost,
-    ]
-      .filter(Boolean)
-      .join(" "),
-    scriptElementPolicy,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    ["connect-src 'self'", ...analyticsConnectSources, cloudflareTurnstileHost].filter(Boolean).join(" "),
-    `frame-src 'self' ${cloudflareTurnstileHost}`,
-    "worker-src 'self' blob:",
-    "manifest-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ].join("; ");
-}
-
 function applySecurityHeaders(response: NextResponse, request: NextRequest, nonce: string): NextResponse {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
-  response.headers.set("Content-Security-Policy", createCsp(nonce, request.nextUrl.pathname));
+  response.headers.set(
+    "Content-Security-Policy",
+    createContentSecurityPolicy(request.nextUrl.pathname, { nonce }, process.env),
+  );
   if (
     request.nextUrl.pathname.startsWith("/api/") ||
     request.nextUrl.pathname.startsWith("/auth/") ||
@@ -103,8 +50,14 @@ export function createAuthProxy(verifySession: VerifySession = createIdentityPro
   return async function authProxy(request: NextRequest) {
     const nonce = btoa(crypto.randomUUID());
     const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(localeOverrideRequestHeader);
     requestHeaders.set("x-nonce", nonce);
     const requestWithNonce = { headers: requestHeaders };
+    // `/landing` is prerendered per locale under internal paths reached only through its rewrite (ADR-0067).
+    if (isInternalLocaleVariantPath(request.nextUrl.pathname)) {
+      const notFoundPage = new URL(INTERNAL_PATH_NOT_FOUND_TARGET, request.url);
+      return applySecurityHeaders(NextResponse.rewrite(notFoundPage, { request: requestWithNonce }), request, nonce);
+    }
     let response = NextResponse.next({ request: requestWithNonce });
     let hasSession = false;
     let configurationError = false;
@@ -163,5 +116,6 @@ function redirectToSignIn(
 export const proxy = createAuthProxy();
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // `/landing` is a prerendered file with its own hash-based CSP from next.config (ADR-0067).
+  matcher: ["/((?!_next/static|_next/image|landing$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

@@ -1,4 +1,4 @@
-import { requestVaultSessionChange } from "@/modules/sync";
+import { requestVaultSessionChange } from "@/modules/sync/session-lifecycle";
 
 const AUTH_COMPLETION_CHANNEL_NAME = "rhasia-scret:authentication-complete";
 const AUTH_COMPLETION_MESSAGE = "authenticated";

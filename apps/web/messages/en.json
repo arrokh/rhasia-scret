@@ -24,6 +24,11 @@
       "openLocalVault": "Open Local Vault",
       "openOffline": "Open offline snapshot"
     },
+    "notFound": {
+      "title": "Page not found",
+      "description": "This address does not exist or has moved.",
+      "home": "Back to home"
+    },
     "contextualHelp": {
       "open": "Open guide: {topic}",
       "close": "Close guide",
@@ -163,7 +168,9 @@
   "Home": {
     "landing": {
       "navigation": {
-        "label": "Main navigation"
+        "label": "Main navigation",
+        "start": "Start",
+        "startMenu": "Start options"
       },
       "eyebrow": "Open source · Local-first · Zero-knowledge",
       "title": "Your authenticator, your choice.",

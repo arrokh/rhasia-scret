@@ -3,7 +3,10 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LandingPhoneMockup, type LandingPhoneView } from "@/modules/landing/presentation/landing-phone-mockup";
+import { LandingPhoneMockup } from "@/modules/landing/presentation/landing-phone-mockup";
+import type { LandingPhoneView } from "@/modules/landing/presentation/landing-flow.config";
+import { LANDING_PHONE_POSTER_MEDIA } from "@/modules/landing/presentation/landing-phone-poster";
+import { loadLandingThreeRuntime } from "@/modules/landing/presentation/landing-three-runtime";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -22,6 +25,10 @@ vi.mock("@/modules/landing/presentation/landing-vaults-home-preview", async () =
   return {
     LandingVaultsHomePreview: () => makeElement("div", { "data-landing-vaults-home-preview": "" }),
   };
+});
+vi.mock("@/modules/landing/presentation/landing-three-runtime", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/landing/presentation/landing-three-runtime")>();
+  return { loadLandingThreeRuntime: vi.fn(actual.loadLandingThreeRuntime) };
 });
 vi.mock("three", () => ({}));
 vi.mock("three/addons/renderers/CSS3DRenderer.js", () => ({}));
@@ -49,6 +56,8 @@ async function render(view: LandingPhoneView) {
 }
 
 afterEach(async () => {
+  vi.mocked(loadLandingThreeRuntime).mockClear();
+  vi.unstubAllGlobals();
   if (root) await act(async () => root?.unmount());
   root = undefined;
   container?.remove();
@@ -64,10 +73,12 @@ describe("LandingPhoneMockup screen transitions", () => {
     root = createRoot(testContainer);
 
     await render("accounts");
-    await act(async () => {
-      await vi.waitFor(() =>
-        expect(testContainer.querySelector('[data-landing-phone-screen="accounts"]')).not.toBeNull(),
-      );
+    // The 3D chunks load lazily, so let React flush each state update between polls.
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(testContainer.querySelector('[data-landing-phone-screen="accounts"]')).not.toBeNull();
     });
 
     const screenStack = testContainer.querySelector<HTMLElement>("[data-landing-phone-screen-stack]");
@@ -114,5 +125,29 @@ describe("LandingPhoneMockup screen transitions", () => {
     expect(accountsLayer.hasAttribute("inert")).toBe(false);
     expect(testContainer.querySelectorAll("[data-landing-phone-screen-entry]")).toHaveLength(0);
     expect(testContainer.querySelectorAll("[data-landing-phone-target]")).toHaveLength(0);
+  });
+
+  it("keeps the 2D poster as the phone and never loads the 3D runtime on a poster viewport", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === LANDING_PHONE_POSTER_MEDIA,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const testContainer = document.createElement("div");
+    container = testContainer;
+    document.body.append(testContainer);
+    root = createRoot(testContainer);
+
+    await render("accounts");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(loadLandingThreeRuntime).not.toHaveBeenCalled();
+    expect(
+      testContainer.querySelector("[data-landing-phone-poster] [data-landing-vaults-home-preview]"),
+    ).not.toBeNull();
+    expect(testContainer.querySelector("[data-landing-phone-fallback-frame]")).toBeNull();
+    expect(testContainer.querySelector("iframe")).toBeNull();
   });
 });

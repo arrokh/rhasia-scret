@@ -58,6 +58,9 @@ describe("i18n architecture boundaries", () => {
         kind: "placeholder",
         value: "otpauth://totp/…",
       },
+      // The poster and showcase images are decorative; the scene carries the accessible label.
+      { path: "src/modules/landing/presentation/landing-phone-poster.tsx", kind: "alt", value: "" },
+      { path: "src/modules/landing/presentation/landing-phone-poster.tsx", kind: "alt", value: "" },
       { path: "src/shared/presentation/app-ui.tsx", kind: "alt", value: "" },
     ]);
   });

@@ -4,7 +4,7 @@ This document is the maintenance contract for production UI and development prev
 
 ## Reuse before adding
 
-- Inspect the requested screen, its sibling routes, and relevant `apps/web/src/app/ui-preview/**` compositions before changing layout or controls.
+- Inspect the requested screen, its sibling routes, and relevant `apps/web/src/app/(app)/ui-preview/**` compositions before changing layout or controls.
 - Reuse shared components, Button variants, and established spacing, typography, color, and focus tokens. Do not introduce one-off dimensions or visual patterns when an existing shared token can express the intent.
 - When a shared component changes, check every affected production and preview surface. Keep previews composed from the same production implementation and update matching tests when needed.
 

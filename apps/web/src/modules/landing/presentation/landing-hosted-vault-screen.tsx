@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, LockKeyhole, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { LandingDeviceKind, LandingPhoneView } from "./landing-phone-mockup";
+import type { LandingDeviceKind, LandingPhoneView } from "./landing-flow.config";
 import {
   AuthenticatorAccountCreator,
   PersonalVaultAccounts,
@@ -20,7 +20,7 @@ import {
 import type { BrowserVaultParticipant } from "@/modules/vault-membership";
 import { AppPage, PageHeader, SurfaceCard } from "@/shared/presentation/app-ui";
 import { useLandingPhoneClock } from "./landing-phone-clock";
-import styles from "./landing-experience.module.css";
+import styles from "./landing-hosted-vault-screen.module.css";
 
 const PERSONAL_VAULT_ID = "landing-preview-personal";
 const SHARED_VAULT_ID = "landing-preview-shared";
@@ -58,9 +58,11 @@ export function LandingHostedVaultScreen({
     const scrollTarget = view === "sharedPermissions" ? (target.closest<HTMLElement>("form") ?? target) : target;
     const targetBounds = scrollTarget.getBoundingClientRect();
     const viewportBounds = viewport.getBoundingClientRect();
+    // The phone poster scales this screen down; bounding boxes are scaled but scroll offsets are not.
+    const scale = viewport.offsetHeight > 0 ? viewportBounds.height / viewport.offsetHeight : 1;
     viewport.scrollTop = Math.max(
       0,
-      targetBounds.top - viewportBounds.top - (viewport.clientHeight - targetBounds.height) / 2,
+      (targetBounds.top - viewportBounds.top) / scale - (viewport.clientHeight - targetBounds.height / scale) / 2,
     );
   }, [view]);
 

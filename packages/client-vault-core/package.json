@@ -1,6 +1,7 @@
 {
   "name": "@rhasia-scret/client-vault-core",
   "version": "0.4.7",
+  "sideEffects": false,
   "private": true,
   "packageManager": "pnpm@11.17.0",
   "engines": {

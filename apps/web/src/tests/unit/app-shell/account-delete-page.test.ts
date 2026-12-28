@@ -23,7 +23,7 @@ vi.mock("@/modules/account-deletion", () => ({
   AccountDeletionPage: ({ email }: { email: string }) => createElement("div", null, email),
 }));
 
-import AccountDeletePage from "@/app/account/delete/page";
+import AccountDeletePage from "@/app/(app)/account/delete/page";
 
 beforeEach(() => {
   mocks.loadServerAccountDeletionContext.mockReset();

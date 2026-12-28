@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LocaleSwitcher } from "@/i18n/locale-switcher";
+import { usePublicPathname } from "@/i18n/use-public-pathname";
 
 export function footerLanguageIsHidden(pathname: string | null) {
   return (
@@ -18,7 +18,7 @@ export function footerLanguageIsMobileOnly(pathname: string | null) {
 }
 
 export function AppFooterLocaleSwitcher() {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const t = useTranslations("Locale");
 
   return footerLanguageIsHidden(pathname) ? null : (

@@ -37,27 +37,44 @@
   gap: 0.5rem;
 }
 
-.actions :global([data-slot="dropdown-menu-trigger"]) {
-  min-height: 3rem;
+.wideCtas {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.narrowCta {
+  display: flex;
+}
+
+/* The header actions form one compact peer group: keep the locale trigger on the 40px tier. */
+.locale :global([data-slot="dropdown-menu-trigger"]) {
+  min-height: 2.5rem;
+}
+
+@media (min-width: 46rem) {
+  .wideCtas {
+    display: flex;
+  }
+
+  .narrowCta {
+    display: none;
+  }
 }
 
 @media (max-width: 639px) {
-  .navigation:global(.landing-shell) {
-    width: calc(100% - 1rem);
-  }
-
   .actions {
     gap: 0.25rem;
   }
 
-  .actions :global([data-slot="dropdown-menu-trigger"]) {
-    width: 3rem;
-    min-width: 3rem;
-    height: 3rem;
+  .locale :global([data-slot="dropdown-menu-trigger"]) {
+    width: 2.5rem;
+    min-width: 2.5rem;
+    height: 2.5rem;
     padding: 0;
   }
 
-  .actions :global([data-slot="dropdown-menu-trigger"]) > span {
+  .locale :global([data-slot="dropdown-menu-trigger"]) > span {
     display: none;
   }
 }

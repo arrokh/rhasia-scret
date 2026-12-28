@@ -29,7 +29,7 @@ vi.mock("@/shared/presentation/loading-placeholder", () => ({
   ActionLoadingPlaceholder: () => createElement("span", null, "loading"),
 }));
 
-import VaultsPage from "@/app/vaults/page";
+import VaultsPage from "@/app/(app)/vaults/page";
 
 beforeEach(() => {
   mocks.loadVaultPageContext.mockResolvedValue({

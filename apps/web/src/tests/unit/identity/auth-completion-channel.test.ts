@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ requestVaultSessionChange: vi.fn() }));
-vi.mock("@/modules/sync", () => ({ requestVaultSessionChange: mocks.requestVaultSessionChange }));
+vi.mock("@/modules/sync/session-lifecycle", () => ({ requestVaultSessionChange: mocks.requestVaultSessionChange }));
 
 import {
   announceAuthenticationCompletion,

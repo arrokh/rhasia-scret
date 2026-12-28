@@ -37,7 +37,7 @@ vi.mock("@/shared/presentation/server-api-unavailable-panel", () => ({
     createElement("div", { "data-testid": "api-unavailable", "data-retry-href": retryHref }, "API unavailable"),
 }));
 
-import VaultRecoveryPage from "@/app/vaults/recovery/page";
+import VaultRecoveryPage from "@/app/(app)/vaults/recovery/page";
 import { UnlockedVaultWorkspaceProvider } from "@/modules/authenticator-account";
 import { TestQueryProvider } from "@/tests/test-query-provider";
 

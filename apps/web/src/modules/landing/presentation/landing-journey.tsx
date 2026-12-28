@@ -2,10 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import { Check, LockKeyhole, ScanLine, ShieldCheck, UsersRound } from "lucide-react";
-import { LandingStoryEnvironment } from "@/modules/landing/presentation/landing-phone-mockup";
+import { LandingStoryEnvironment } from "@/modules/landing/presentation/landing-story-environment";
 import { useLandingPhoneStory, useLandingPhoneStoryStarted } from "@/modules/landing/presentation/landing-phone-story";
 import { landingFlowConfig } from "./landing-flow.config";
-import styles from "./landing-experience.module.css";
+import styles from "./landing-journey.module.css";
 
 const journeySteps = landingFlowConfig.journey.steps;
 

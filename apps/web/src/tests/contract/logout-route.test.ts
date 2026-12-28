@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { POST } from "@/app/auth/logout/route";
+import { POST } from "@/app/(app)/auth/logout/route";
 
 const { requestApi } = vi.hoisted(() => ({ requestApi: vi.fn() }));
 vi.mock("@/shared/infrastructure/server-api-gateway", () => ({ requestApi }));

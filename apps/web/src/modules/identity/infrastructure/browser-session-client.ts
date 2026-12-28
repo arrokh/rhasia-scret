@@ -1,6 +1,6 @@
 "use client";
 
-import { clearAllOfflineVaultData, requestVaultSessionChange } from "@/modules/sync";
+import { clearAllOfflineVaultData, requestVaultSessionChange } from "@/modules/sync/session-lifecycle";
 import { browserApiClient } from "@/shared/infrastructure/browser-api-client";
 import { captureAnalyticsEvent, resetAnalytics } from "@/shared/infrastructure/browser-analytics";
 import { ANALYTICS_EVENTS } from "@/shared/infrastructure/browser-analytics-config";
