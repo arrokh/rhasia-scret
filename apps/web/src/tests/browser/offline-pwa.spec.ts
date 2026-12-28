@@ -680,14 +680,16 @@ test.describe("encrypted read-only offline PWA", () => {
 
   test("asks before opening offline access from an active page", async ({ page, context }) => {
     await page.goto("/");
-    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     await context.setOffline(true);
 
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Buka akses luring?" })).toBeVisible();
     await expect(page).toHaveURL(/\/landing$/);
 
+    const offlineRequest = page.waitForRequest((request) => new URL(request.url()).pathname === "/offline");
     await page.getByRole("button", { name: "Buka brankas luring" }).click();
+    expect((await offlineRequest).isNavigationRequest()).toBe(true);
     await expect(page.getByRole("heading", { name: "Akses brankas luring" })).toBeVisible();
     await expect(page).toHaveURL(/\/offline\/?$/);
   });

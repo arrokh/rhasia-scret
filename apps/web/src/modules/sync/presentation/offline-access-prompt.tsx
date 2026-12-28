@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ConfirmationDialog } from "@/shared/presentation/confirmation-dialog";
 import { useOnlineStatus } from "@/shared/presentation/use-online-status";
@@ -9,7 +9,6 @@ import { offlineNavigationDetectedMessage } from "./service-worker-registration"
 
 export function OfflineAccessPrompt() {
   const pathname = usePathname();
-  const router = useRouter();
   const online = useOnlineStatus();
   const t = useTranslations("Sync.offlinePrompt");
   const [dismissed, setDismissed] = useState(false);
@@ -41,7 +40,8 @@ export function OfflineAccessPrompt() {
       onCancel={() => setDismissed(true)}
       onConfirm={() => {
         setDismissed(true);
-        router.push("/offline");
+        // Request the cached document directly; an App Router RSC fetch cannot work offline.
+        window.location.assign("/offline");
       }}
     />
   );
