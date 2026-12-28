@@ -23,10 +23,29 @@
   container-type: size;
 }
 
+/*
+ * WebKit 18 (Safari 18 on iOS) reads the degrees that atan2() returns as radians inside tan(), so a direct
+ * tan(atan2()) gives a wrong scale: too large, too small or even negative after a resize. A registered <angle>
+ * property keeps the unit with the value. Browsers without @property substitute the same tan(atan2()) as before.
+ */
+@property --landing-poster-scale-angle-x {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --landing-poster-scale-angle-y {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* Scale the 390x844 preview to the 3D screen rectangle without JavaScript, so server HTML is already right. */
 .phonePosterScreenContent {
+  --landing-poster-scale-angle-x: atan2(100cqw, 390px);
+  --landing-poster-scale-angle-y: atan2(100cqh, 844px);
   transform-origin: 0 0;
-  transform: scale(tan(atan2(100cqw, 390px)), tan(atan2(100cqh, 844px)));
+  transform: scale(tan(var(--landing-poster-scale-angle-x)), tan(var(--landing-poster-scale-angle-y)));
 }
 
 @supports not (transform: scale(tan(atan2(1px, 1px)))) {
