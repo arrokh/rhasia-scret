@@ -162,7 +162,9 @@ CSP report in the nonce policy and the proposed one. It is out of scope.
   `x-next-intl-locale` request header is removed so the cookie stays the only locale source.
 - `i18n/request.ts`: prefers the locale from `setRequestLocale` (`src/i18n/static-locale.ts`).
 - `scripts/build-web.ts` runs both builds; `scripts/landing-content-security-policy.ts` collects and
-  verifies the hashes. `verify-deployment-config` needs no change: the config refuses a build without hashes.
+  verifies the hashes. They read each prerendered variant from `server/app/` or, when a deployment adapter is
+  set (Vercel's build sets `NEXT_ADAPTER_PATH`), from the adapter's route cache. `verify-deployment-config`
+  needs no change: the config refuses a build without hashes.
 - `src/tests/browser/static-landing.spec.ts` runs in the production browser suite: one hash-only CSP
   and no violations in both locales, and the request-rendered 404 page (nonce CSP) for internal paths.
 - Still to do: verify on Vercel, first on the pull request's automatic branch preview in the existing

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { locales } from "../src/i18n/config";
 import {
@@ -37,8 +37,22 @@ const eventHandlerName = /^on[a-z]+$/;
 const doubleEscapedScript = /<!--[\s\S]*?<script[\s/>]/i;
 const javascriptTypes = new Set(["text/javascript", "module"]);
 
+/**
+ * Where `next build` wrote each prerendered landing variant: `server/app/<locale>/landing.html`, or with a
+ * deployment adapter (Vercel sets `NEXT_ADAPTER_PATH`) `server/route-cache/APP_PAGE/<route hash>/$/<locale>/landing.html`.
+ */
 export function landingVariantHtmlPaths(distDir: string): string[] {
-  return locales.map((locale) => join(distDir, "server", "app", locale, "landing.html"));
+  const routeCache = join(distDir, "server", "route-cache", "APP_PAGE");
+  const routeCacheOwners = existsSync(routeCache) ? readdirSync(routeCache) : [];
+  return locales.map((locale) => {
+    const written = [
+      join(distDir, "server", "app", locale, "landing.html"),
+      ...routeCacheOwners.map((owner) => join(routeCache, owner, "$", locale, "landing.html")),
+    ].filter((path) => existsSync(path));
+    if (written.length !== 1)
+      throw new Error(`Expected one prerendered ${locale} landing page in ${distDir}, found ${written.length}.`);
+    return written[0];
+  });
 }
 
 /** Hashes every inline script of a prerendered page and rejects markup that a hash-based CSP cannot allow. */

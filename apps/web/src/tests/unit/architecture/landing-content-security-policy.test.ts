@@ -6,6 +6,7 @@ import { buildCustomRoute } from "next/dist/lib/build-custom-route";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   collectInlineScriptHashes,
+  collectLandingScriptHashes,
   LANDING_ROUTE,
   landingContentSecurityPolicy,
   parseLandingScriptHashes,
@@ -35,16 +36,23 @@ afterEach(() => {
 const cspRule = (source: string, value: string) =>
   buildCustomRoute("header", { source, headers: [{ key: "Content-Security-Policy", value }] });
 
+// `next build` writes prerendered pages to `server/app`, or to the route cache when a deployment adapter is set.
+const pageDirectories = {
+  app: (locale: string) => join("server", "app", locale),
+  adapter: (locale: string) => join("server", "route-cache", "APP_PAGE", "0f3a", "$", locale),
+};
+
 function writeBuild(
   pages: { id: string; en: string },
   landingPolicy: string,
   genericSource = ROUTES_EXCEPT_LANDING,
+  layout: keyof typeof pageDirectories = "app",
 ): string {
   const distDir = mkdtempSync(join(tmpdir(), "landing-csp-"));
   temporaryDirectories.push(distDir);
   for (const locale of ["id", "en"] as const) {
-    mkdirSync(join(distDir, "server", "app", locale), { recursive: true });
-    writeFileSync(join(distDir, "server", "app", locale, "landing.html"), pages[locale]);
+    mkdirSync(join(distDir, pageDirectories[layout](locale)), { recursive: true });
+    writeFileSync(join(distDir, pageDirectories[layout](locale), "landing.html"), pages[locale]);
   }
   const headers = [cspRule(genericSource, "script-src 'self'"), cspRule(LANDING_ROUTE, landingPolicy)];
   writeFileSync(join(distDir, "routes-manifest.json"), JSON.stringify({ headers }));
@@ -117,11 +125,21 @@ describe("static landing content security policy", () => {
     expect(() => parseLandingScriptHashes(JSON.stringify([`${scriptHash("a")} 'unsafe-inline'`]))).toThrow("sha256");
   });
 
-  it("passes a build whose landing header allows exactly its inline scripts", () => {
+  it("passes a build whose landing header allows exactly its inline scripts, with or without an adapter", () => {
     const pages = { id: page("id()", "shared()"), en: page("en()", "shared()") };
     const hashes = [scriptHash("id()"), scriptHash("en()"), scriptHash("shared()")].sort();
-    const distDir = writeBuild(pages, landingContentSecurityPolicy({ hashes }, { NODE_ENV: "production" }));
-    expect(() => verifyLandingContentSecurityPolicy(distDir, hashes)).not.toThrow();
+    const policy = landingContentSecurityPolicy({ hashes }, { NODE_ENV: "production" });
+    for (const layout of ["app", "adapter"] as const) {
+      const distDir = writeBuild(pages, policy, ROUTES_EXCEPT_LANDING, layout);
+      expect(collectLandingScriptHashes(distDir)).toEqual(hashes);
+      expect(() => verifyLandingContentSecurityPolicy(distDir, hashes)).not.toThrow();
+    }
+  });
+
+  it("fails a build whose prerendered landing variants cannot be found", () => {
+    const distDir = mkdtempSync(join(tmpdir(), "landing-csp-"));
+    temporaryDirectories.push(distDir);
+    expect(() => collectLandingScriptHashes(distDir)).toThrow("Expected one prerendered id landing page");
   });
 
   it("fails a build whose pages changed between passes or whose header lacks a hash", () => {
