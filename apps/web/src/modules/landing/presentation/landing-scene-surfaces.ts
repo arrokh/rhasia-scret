@@ -7,6 +7,53 @@ export const LANDING_FLOOR_APPEARANCE = Object.freeze({
   toneMapped: false,
 } as const);
 
+export const LANDING_FLOOR_BACKGROUND_CSS = `#${LANDING_FLOOR_APPEARANCE.color.toString(16).padStart(6, "0")}`;
+
+/** The floor spans x in [-xExtent, xExtent] and z in [floorBackZ, floorFrontZ]; uvSpan world units cover one texture repeat span. */
+export const LANDING_FLOOR_CYCLORAMA = Object.freeze({
+  floorFrontZ: 80,
+  floorBackZ: -26,
+  xExtent: 80,
+  uvSpan: 120,
+} as const);
+
+/** Grid texture layout in texture pixels; the texture repeats `repeat` times across `uvSpan` world units. */
+export const LANDING_FLOOR_GRID = Object.freeze({
+  tileSize: 256,
+  step: 64,
+  majorStep: 128,
+  repeat: 45,
+  lineRgb: "39, 48, 57",
+  dotRgb: "200, 135, 23",
+  major: { lineWidth: 1.5, lineOpacity: 0.15, dotRadius: 1.8, dotOpacity: 0.25 },
+  minor: { lineWidth: 1, lineOpacity: 0.09, dotRadius: 1.2, dotOpacity: 0.14 },
+} as const);
+
+/** Every floor camera looks at the origin from `position`; `up` is -Z for the top camera and +Y otherwise (both are a pure pitch). */
+export const LANDING_FLOOR_CAMERAS = Object.freeze({
+  top: { position: [0, 16.5, 0.01], fov: 48 },
+  side: { position: [0, 18, 25], fov: 44 },
+  compactSide: { position: [0, 30, 15], fov: 44 },
+  /** Containers at most this wide (CSS px) use the compact side camera. */
+  compactMaxWidth: 900,
+} as const);
+
+export function landingFloorSideAmount(progress: number) {
+  const expanded = Math.max(0, Math.min(1, progress * 2));
+  const leaving = Math.max(0, Math.min(1, (progress - 0.5) * 2));
+  return expanded * (1 - leaving);
+}
+
+export function landingFloorGridStyle(kind: "major" | "minor", gridStrength: number) {
+  const grid = LANDING_FLOOR_GRID[kind];
+  return {
+    lineWidth: grid.lineWidth,
+    lineColor: `rgba(${LANDING_FLOOR_GRID.lineRgb}, ${grid.lineOpacity * gridStrength})`,
+    dotRadius: grid.dotRadius,
+    dotColor: `rgba(${LANDING_FLOOR_GRID.dotRgb}, ${grid.dotOpacity * gridStrength})`,
+  };
+}
+
 export function roundedRectangle(three: ThreeRuntime, width: number, height: number, radius: number) {
   const left = -width / 2;
   const right = width / 2;
@@ -27,12 +74,11 @@ export function roundedRectangle(three: ThreeRuntime, width: number, height: num
 
 export function createLandingCycloramaGeometry(three: ThreeRuntime) {
   const floorLevel = 0;
-  const floorFrontZ = 80;
-  const floorBackZ = -26;
+  const { floorFrontZ, floorBackZ } = LANDING_FLOOR_CYCLORAMA;
   const curveRadius = 14;
   const curveSegments = 24;
   const wallHeight = 120;
-  const xExtent = 80;
+  const { xExtent, uvSpan } = LANDING_FLOOR_CYCLORAMA;
   const xSegments = 40;
   const profile: Array<{ y: number; z: number; distance: number }> = [];
   let distance = 0;
@@ -57,7 +103,7 @@ export function createLandingCycloramaGeometry(three: ThreeRuntime) {
     const x = -xExtent + ((xExtent * 2) / xSegments) * xSegment;
     for (const point of profile) {
       positions.push(x, point.y, point.z);
-      uvs.push((x + xExtent) / 120, point.distance / 120);
+      uvs.push((x + xExtent) / uvSpan, point.distance / uvSpan);
     }
   }
 
@@ -79,40 +125,36 @@ export function createLandingCycloramaGeometry(three: ThreeRuntime) {
 }
 
 export function createFloorTexture(three: ThreeRuntime, gridStrength = LANDING_FLOOR_APPEARANCE.gridStrength) {
+  const { tileSize, step, majorStep, repeat } = LANDING_FLOOR_GRID;
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = tileSize;
+  canvas.height = tileSize;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = `#${LANDING_FLOOR_APPEARANCE.color.toString(16).padStart(6, "0")}`;
+    context.fillStyle = LANDING_FLOOR_BACKGROUND_CSS;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    for (let offset = 0; offset <= 256; offset += 64) {
-      const isMajorGridLine = offset % 128 === 0;
-      const majorGridOpacity = 0.15 * gridStrength;
-      const minorGridOpacity = 0.09 * gridStrength;
-      context.strokeStyle = isMajorGridLine
-        ? `rgba(39, 48, 57, ${majorGridOpacity})`
-        : `rgba(39, 48, 57, ${minorGridOpacity})`;
-      context.lineWidth = isMajorGridLine ? 1.5 : 1;
+    for (let offset = 0; offset <= tileSize; offset += step) {
+      const style = landingFloorGridStyle(offset % majorStep === 0 ? "major" : "minor", gridStrength);
+      context.strokeStyle = style.lineColor;
+      context.lineWidth = style.lineWidth;
       context.beginPath();
       context.moveTo(offset + 0.5, 0);
-      context.lineTo(offset + 0.5, 256);
+      context.lineTo(offset + 0.5, tileSize);
       context.stroke();
       context.beginPath();
       context.moveTo(0, offset + 0.5);
-      context.lineTo(256, offset + 0.5);
+      context.lineTo(tileSize, offset + 0.5);
       context.stroke();
     }
-    for (let x = 0; x <= 256; x += 64) {
-      for (let y = 0; y <= 256; y += 64) {
-        const isMajorIntersection = x % 128 === 0 && y % 128 === 0;
-        const majorIntersectionOpacity = 0.25 * gridStrength;
-        const minorIntersectionOpacity = 0.14 * gridStrength;
-        context.fillStyle = isMajorIntersection
-          ? `rgba(200, 135, 23, ${majorIntersectionOpacity})`
-          : `rgba(200, 135, 23, ${minorIntersectionOpacity})`;
+    for (let x = 0; x <= tileSize; x += step) {
+      for (let y = 0; y <= tileSize; y += step) {
+        const style = landingFloorGridStyle(
+          x % majorStep === 0 && y % majorStep === 0 ? "major" : "minor",
+          gridStrength,
+        );
+        context.fillStyle = style.dotColor;
         context.beginPath();
-        context.arc(x, y, isMajorIntersection ? 1.8 : 1.2, 0, Math.PI * 2);
+        context.arc(x, y, style.dotRadius, 0, Math.PI * 2);
         context.fill();
       }
     }
@@ -122,7 +164,7 @@ export function createFloorTexture(three: ThreeRuntime, gridStrength = LANDING_F
   texture.colorSpace = three.SRGBColorSpace;
   texture.wrapS = three.RepeatWrapping;
   texture.wrapT = three.RepeatWrapping;
-  texture.repeat.set(45, 45);
+  texture.repeat.set(repeat, repeat);
   texture.anisotropy = 4;
   return texture;
 }

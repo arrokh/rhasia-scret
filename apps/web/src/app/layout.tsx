@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Roboto_Mono } from "next/font/google";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
-import { deterministicTimeZone } from "@/i18n/config";
+import { ScopedMessagesProvider } from "@/i18n/scoped-messages-provider";
 import { QueryProvider } from "@/shared/presentation/query-provider";
 import { BrowserSessionRefresh } from "@/modules/identity/presentation/browser-session-refresh";
 import { readAuthConfiguration } from "@/modules/identity/infrastructure/auth-backend";
@@ -81,7 +80,6 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   const locale = await getLocale();
-  const messages = await getMessages();
   const browserAnalyticsConfiguration: BrowserAnalyticsRuntimeConfiguration = {
     cloudflareWebAnalyticsToken: readRuntimePublicValue("NEXT_PUBLIC_CLOUDFLARE_WEB_ANALYTICS_TOKEN"),
     posthogProjectToken: readRuntimePublicValue("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN"),
@@ -90,7 +88,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale}>
       <body className={cn(manrope.variable, robotoMono.variable, "font-sans")}>
-        <NextIntlClientProvider locale={locale} messages={messages} timeZone={deterministicTimeZone}>
+        <ScopedMessagesProvider scope="root">
           {readWebAuthBackend() === "passwordless" ? <BrowserSessionRefresh /> : null}
           <BrowserAnalyticsBootstrap configuration={browserAnalyticsConfiguration} />
           <ServiceWorkerRegistration />
@@ -102,7 +100,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <QueryProvider>{children}</QueryProvider>
             <AppFooter />
           </div>
-        </NextIntlClientProvider>
+        </ScopedMessagesProvider>
       </body>
     </html>
   );
