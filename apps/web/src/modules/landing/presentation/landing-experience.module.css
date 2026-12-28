@@ -124,7 +124,7 @@
   z-index: 1;
   border-top: 1px solid rgb(222 216 208 / 85%);
   background: var(--background);
-  padding: 0 1rem env(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (max-width: 900px) {

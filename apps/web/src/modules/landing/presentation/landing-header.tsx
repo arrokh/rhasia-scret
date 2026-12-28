@@ -55,7 +55,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
       className={styles.header}
     >
       <nav aria-label={t("label")} className={`landing-shell ${styles.navigation}`}>
-        <Link href="/" className={styles.brand}>
+        <Link href="/" prefetch={false} className={styles.brand}>
           <span className="text-foreground">rhasia-</span>
           <span className="text-primary">scret</span>
         </Link>
@@ -63,7 +63,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
           <div className={styles.wideCtas}>
             {landingVaultChoices.map(({ href, Icon, labelKey }) => (
               <Button key={href} asChild variant="ghost" size="sm">
-                <Link href={href}>
+                <Link href={href} prefetch={false}>
                   <Icon aria-hidden="true" />
                   {landingT(labelKey)}
                 </Link>
@@ -87,7 +87,7 @@ export function LandingHeader({ githubLabel, sceneStep }: LandingHeaderProps) {
               >
                 {landingVaultChoices.map(({ href, Icon, labelKey }) => (
                   <DropdownMenuItem key={href} asChild className="min-h-11 px-3 text-sm font-bold">
-                    <Link href={href}>
+                    <Link href={href} prefetch={false}>
                       <Icon aria-hidden="true" />
                       {landingT(labelKey)}
                     </Link>

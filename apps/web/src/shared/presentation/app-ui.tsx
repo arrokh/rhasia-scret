@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { AppFooterLocaleSwitcher } from "@/shared/presentation/app-footer-locale-switcher";
-import productMetadata from "../../../../../package.json";
+import { version as releaseVersion } from "../../../../../package.json";
 
 export function AppPage({
   children,
@@ -105,14 +105,21 @@ export function AppFooterContent({
   brandHref = "/",
   brandTarget,
   brandRel,
+  className,
 }: {
   brandHref?: string;
   brandTarget?: string;
   brandRel?: string;
+  className?: string;
 }) {
   const t = useTranslations("Common");
   return (
-    <div className="mx-auto flex min-h-14 max-w-3xl flex-col items-center justify-center gap-x-3 gap-y-1 py-2 text-center sm:grid sm:grid-cols-[1fr_auto_1fr]">
+    <div
+      className={cn(
+        "mx-auto flex min-h-14 max-w-3xl flex-col items-center justify-center gap-x-3 gap-y-1 py-2 text-center sm:grid sm:grid-cols-[1fr_auto_1fr]",
+        className,
+      )}
+    >
       <p className="flex items-baseline gap-1.5 whitespace-nowrap text-sm text-muted-foreground sm:col-start-1 sm:row-start-1 sm:justify-self-start">
         <Link
           href={brandHref}
@@ -139,13 +146,13 @@ export function AppFooterContent({
       >
         <a
           data-slot="app-footer-release-version"
-          href={`https://github.com/arrokh/rhasia-scret/releases/tag/v${productMetadata.version}`}
+          href={`https://github.com/arrokh/rhasia-scret/releases/tag/v${releaseVersion}`}
           target="_blank"
           rel="noopener noreferrer"
           className="whitespace-nowrap underline-offset-4 hover:text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span aria-hidden="true">{`v${productMetadata.version}`}</span>
-          <span className="sr-only">{t("releaseVersion", { version: productMetadata.version })}</span>
+          <span aria-hidden="true">{`v${releaseVersion}`}</span>
+          <span className="sr-only">{t("releaseVersion", { version: releaseVersion })}</span>
         </a>
         <AppFooterLocaleSwitcher />
         <FooterSeparator />

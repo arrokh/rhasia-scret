@@ -58,9 +58,11 @@ export function LandingHostedVaultScreen({
     const scrollTarget = view === "sharedPermissions" ? (target.closest<HTMLElement>("form") ?? target) : target;
     const targetBounds = scrollTarget.getBoundingClientRect();
     const viewportBounds = viewport.getBoundingClientRect();
+    // The phone poster scales this screen down; bounding boxes are scaled but scroll offsets are not.
+    const scale = viewport.offsetHeight > 0 ? viewportBounds.height / viewport.offsetHeight : 1;
     viewport.scrollTop = Math.max(
       0,
-      targetBounds.top - viewportBounds.top - (viewport.clientHeight - targetBounds.height) / 2,
+      (targetBounds.top - viewportBounds.top) / scale - (viewport.clientHeight - targetBounds.height / scale) / 2,
     );
   }, [view]);
 

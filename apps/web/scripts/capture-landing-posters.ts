@@ -122,7 +122,7 @@ async function capturePhone(browser: Browser) {
 
   await keepOnlyLayer(page, "[data-landing-primary-phone]");
   await page.addStyleTag({
-    content: `[data-landing-primary-phone] [data-reveal] > :not(canvas):not([data-landing-phone-body-bounds]) { display: none !important; }`,
+    content: `[data-landing-primary-phone] [data-landing-phone-canvas-host] > :not(canvas):not([data-landing-phone-body-bounds]) { display: none !important; }`,
   });
   const screenshot = await page.screenshot({ omitBackground: true, type: "png" });
   await page.close();

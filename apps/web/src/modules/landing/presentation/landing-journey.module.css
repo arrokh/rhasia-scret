@@ -30,11 +30,8 @@
   --journey-phone-body-half-height: 20.875rem;
   position: relative;
   z-index: 1;
-  width: min(calc(100% - 3rem), 92rem);
-  max-width: none;
-  margin-inline: auto;
   background: transparent;
-  padding: clamp(2rem, 5svh, 4rem) clamp(1rem, 4vw, 4rem) 0;
+  padding: clamp(2rem, 5svh, 4rem) 0 0;
   scroll-margin-top: 4rem;
   visibility: hidden;
   transition: none;
@@ -292,7 +289,6 @@
 
 @media (max-width: 720px) {
   .journey:global(.landing-shell) {
-    width: min(calc(100% - 1.25rem), 92rem);
     padding: 0;
   }
   .journeyGrid {

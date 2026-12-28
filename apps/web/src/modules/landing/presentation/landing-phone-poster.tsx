@@ -46,7 +46,8 @@ const posterScreenStyle: CSSProperties = {
 
 /**
  * The 3D phone body and its shadow as a static image, with the real DOM preview placed on the 3D screen
- * rectangle. It exposes the body bounds so the journey layout works before the 3D scene exists.
+ * rectangle. On poster viewports it is the phone for the whole visit and exposes the body bounds the journey
+ * layout follows.
  */
 export function LandingPhonePoster({ children, onImageError }: { children: ReactNode; onImageError: () => void }) {
   const imageRef = useRef<HTMLImageElement>(null);

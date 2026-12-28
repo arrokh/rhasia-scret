@@ -103,8 +103,8 @@
   "showcase": {
     "phoneModelId": "iphone-17-pro-max",
     "modelPaths": {
-      "iphone": "/models/landing/v1/iphone-17-pro-max.glb",
-      "macbook": "/models/landing/v1/macbook-pro-16.glb"
+      "iphone": "/models/landing/v2/iphone-17-pro-max.glb",
+      "macbook": "/models/landing/v2/macbook-pro-16.glb"
     },
     "devices": [
       {

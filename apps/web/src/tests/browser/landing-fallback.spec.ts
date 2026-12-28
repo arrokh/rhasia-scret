@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test("keeps local-vault navigation usable by keyboard when landing models fail", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  // Wider than the poster viewport, so the 3D phone loads, but still narrow enough for the light showcase image.
+  await page.setViewportSize({ width: 700, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   let failedModelRequests = 0;
   const requestedModels: string[] = [];
-  await page.route("**/models/landing/v1/**", (route) => {
+  await page.route("**/models/landing/v2/**", (route) => {
     const { pathname } = new URL(route.request().url());
     requestedModels.push(pathname);
     if (!pathname.endsWith(".glb")) return route.continue();
@@ -38,7 +39,6 @@ for (const phase of ["at page load", "during a transition"] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     // Reduced motion shortens the unlock demo too much to act while it is still running.
     await page.emulateMedia({ reducedMotion: phase === "at page load" ? "reduce" : "no-preference" });
-    await page.route("**/models/landing/v1/*.glb", (route) => route.abort());
 
     await page.goto("/landing");
     const scene = page.locator("[data-landing-desktop-scene]:visible");

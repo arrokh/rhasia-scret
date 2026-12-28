@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   requestLocalVaultLock: vi.fn(),
   requestVaultSessionChange: vi.fn(),
 }));
-vi.mock("@/modules/sync", () => ({
+vi.mock("@/modules/sync/session-lifecycle", () => ({
   clearAllOfflineVaultData: mocks.clearAllOfflineVaultData,
   requestLocalVaultLock: mocks.requestLocalVaultLock,
   requestVaultSessionChange: mocks.requestVaultSessionChange,

@@ -385,7 +385,7 @@ function LandingExperienceContent() {
                       <span className={experienceStyles.choiceSeparator}>{t("choiceSeparator")}</span>
                     ) : null}
                     <Button asChild className={buttonClassName}>
-                      <Link href={href}>
+                      <Link href={href} prefetch={false}>
                         <Icon aria-hidden="true" />
                         {t(labelKey)}
                       </Link>
@@ -435,7 +435,7 @@ function LandingExperienceContent() {
       </section>
 
       <footer className={experienceStyles.footer}>
-        <AppFooterContent />
+        <AppFooterContent className="landing-shell max-w-none" />
       </footer>
     </main>
   );

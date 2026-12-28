@@ -33,7 +33,7 @@ describe("browser-delivery security boundaries", () => {
       'const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", preload: false });',
     );
     expect(layout).toContain(
-      'const robotoMono = Roboto_Mono({ subsets: ["latin"], variable: "--font-roboto-mono", preload: false });',
+      'const robotoMono = Roboto_Mono({ subsets: ["latin"], weight: "600", variable: "--font-roboto-mono", preload: false });',
     );
     expect(layout).not.toContain("next/script");
     expect(layout).not.toContain('type="module"');

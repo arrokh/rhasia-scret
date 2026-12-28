@@ -63,10 +63,6 @@
 }
 
 @media (max-width: 639px) {
-  .navigation:global(.landing-shell) {
-    width: calc(100% - 1rem);
-  }
-
   .actions {
     gap: 0.25rem;
   }

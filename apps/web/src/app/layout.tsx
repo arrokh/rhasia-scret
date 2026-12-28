@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import "@/shared/presentation/styles/globals.css";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", preload: false });
-const robotoMono = Roboto_Mono({ subsets: ["latin"], variable: "--font-roboto-mono", preload: false });
+const robotoMono = Roboto_Mono({ subsets: ["latin"], weight: "600", variable: "--font-roboto-mono", preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");

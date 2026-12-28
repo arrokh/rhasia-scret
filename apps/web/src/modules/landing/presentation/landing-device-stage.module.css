@@ -130,16 +130,6 @@
   inset: 0;
 }
 
-/* The 3D layers fade in over the poster, which stays underneath until the fade is done. */
-.phoneCanvasHost[data-reveal="pending"] {
-  opacity: 0;
-}
-
-.phoneCanvasHost[data-reveal="fading"] {
-  opacity: 1;
-  transition: opacity 240ms ease-out;
-}
-
 .phoneWebglCanvas,
 .phoneCss3dLayer {
   position: absolute !important;
@@ -175,10 +165,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .phoneCanvasHost[data-reveal="fading"] {
-    transition: none;
-  }
-
   .initialPhone[data-scene-step],
   .deviceShowcase {
     transition: none;
