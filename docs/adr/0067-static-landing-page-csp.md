@@ -167,8 +167,18 @@ CSP report in the nonce policy and the proposed one. It is out of scope.
   needs no change: the config refuses a build without hashes.
 - `src/tests/browser/static-landing.spec.ts` runs in the production browser suite: one hash-only CSP
   and no violations in both locales, and the request-rendered 404 page (nonce CSP) for internal paths.
-- Still to do: verify on Vercel, first on the pull request's automatic branch preview in the existing
-  project if it is reachable, then on production after deployment: `x-vercel-cache: HIT`, one CSP
-  header, no violations in either locale, correct locale after switching, internal paths answer 404,
-  and a cookie value such as `en-US` selects `id`. Production before this change (2026-12-28):
-  `private, no-cache, no-store`, `x-vercel-cache: MISS`, time to first byte 183–340 ms.
+- Verified on production on 2026-12-28, after the deployment of `e43b333` and again after `1bee21f`. Vercel
+  builds no pull request previews here (`vercel.json` deploys `main` only), so production was the first
+  Vercel check. Its first build failed because of the adapter route cache, and production kept the previous
+  deployment until `e43b333` fixed it. Results:
+  - `/landing`: `x-vercel-cache: HIT` after the first request, and
+    `cache-control: public, max-age=0, must-revalidate`. One CSP header, whose script sources are only
+    the `'sha256-…'` hashes of its 22 inline scripts, with no nonce.
+  - `static-landing.spec.ts` against production: no violations in either locale, and internal paths and
+    unknown URLs answer the request-rendered 404 page with a nonce CSP.
+  - Switching the locale shows the other variant and survives a reload; a cookie value such as `en-US`
+    selects `id`; sign-in and back navigation keep the locale.
+  - Time to first byte, median of 8 requests: about 124 ms with and without the `en` cookie. Before this
+    change: `private, no-cache, no-store`, `x-vercel-cache: MISS`, 183–340 ms.
+  - Found: Vercel matches the cookie value without regard to letter case (`EN` selects `en`), unlike
+    `next start` and the rest of the app. Followed up separately.
