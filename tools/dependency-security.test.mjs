@@ -11,6 +11,8 @@ const { Address4, Address6 } = require("ip-address");
 const apiRequire = createRequire(new URL("../apps/api/package.json", import.meta.url));
 const eslintRequire = createRequire(apiRequire.resolve("eslint"));
 const { Minimatch } = eslintRequire("minimatch");
+const contractRequire = createRequire(new URL("../packages/api-contract/package.json", import.meta.url));
+const { parse: parseYaml } = contractRequire("yaml");
 
 function resolvedPackageVersion(consumerRequire, dependency) {
   let directory = dirname(consumerRequire.resolve(dependency));
@@ -35,6 +37,31 @@ test("open Dependabot advisories resolve to patched dependency versions", () => 
   const lockfile = fs.readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8");
   assert.doesNotMatch(lockfile, /^  terser@5\.51\.2:/m);
   assert.match(lockfile, /^  terser: 5\.51\.3$/m);
+});
+
+function workspaceManifestPaths() {
+  const workspaceRoot = new URL("../", import.meta.url);
+  const members = ["apps", "packages"].flatMap((parent) =>
+    fs.readdirSync(new URL(`${parent}/`, workspaceRoot)).map((entry) => `${parent}/${entry}/package.json`),
+  );
+  return ["package.json", ...members].filter((path) => fs.existsSync(new URL(path, workspaceRoot)));
+}
+
+test("an overridden package that a workspace manifest pins shares one catalog version", () => {
+  const { catalog, overrides } = parseYaml(fs.readFileSync(new URL("../pnpm-workspace.yaml", import.meta.url), "utf8"));
+  const pins = workspaceManifestPaths().flatMap((path) => {
+    const manifest = JSON.parse(fs.readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
+    return Object.entries({ ...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies })
+      .filter(([name]) => Object.hasOwn(overrides, name))
+      .map(([name, specifier]) => ({ path, name, specifier }));
+  });
+
+  assert.notEqual(pins.length, 0);
+  for (const { path, name, specifier } of pins) {
+    assert.equal(specifier, "catalog:", `${path} must pin ${name} with "catalog:"`);
+    assert.equal(overrides[name], "catalog:", `the ${name} override must reference the catalog`);
+    assert.ok(catalog?.[name], `the catalog must define ${name}`);
+  }
 });
 
 test("modern minimatch bounds optimization-level-2 pattern amplification", () => {
