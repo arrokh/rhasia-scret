@@ -33,6 +33,22 @@ notes follow the [repository release process](docs/release-process.md).
 - Dependency-license verification remains a required release check.
 - Full versioned release evidence is not implied by this unreleased entry.
 
+## [0.5.0]
+
+<!-- Draft generated from first-parent history v0.4.7..800f1cbddb50adefe4bf620cbe40962533cac14a (first-parent, exclusive of tag); release-base 800f1cbddb50adefe4bf620cbe40962533cac14a. Review and curate before publication. -->
+
+### Changes
+
+- Added an email-verified destructive Vault reset and custom Vault Passphrases from 4 to 128 characters.
+- Added support for adopting RLS-enabled Sqitch baselines and restored Shared Vault invitation redemption.
+- Improved landing-page navigation with more visible Vault actions and a reachable introduction.
+- Improved landing-page performance with a lightweight mobile poster, lazy-loaded 3D, route-scoped messages, and off-main-thread shader compilation.
+- Served `/landing` as static output with a hash-based Content Security Policy.
+- Improved landing motion reliability and fixed mobile poster sizing in Safari.
+- Refreshed the offline shell faster on locale changes and made locale-cookie reads case-insensitive.
+- Improved browser-test reliability by avoiding Linux ephemeral-port collisions and waiting for filter-menu focus to settle.
+- Updated workspace and API dependencies, container base images, and recorded the landing CSP production verification.
+
 ## [0.4.7]
 
 <!-- Draft generated from first-parent history v0.4.6..d292d67d8380be1f2600ae201489ba164f1ce4a1 (first-parent, exclusive of tag); release-base d292d67d8380be1f2600ae201489ba164f1ce4a1. Review and curate before publication. -->

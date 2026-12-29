@@ -1,6 +1,6 @@
 {
   "name": "@rhasia-scret/web",
-  "version": "0.4.7",
+  "version": "0.5.0",
   "sideEffects": [
     "*.css",
     "./src/modules/crypto/infrastructure/browser-vault-unlock-key-worker.ts"
