@@ -17,11 +17,18 @@ self.addEventListener("install", (event) => {
 
 async function precachePublicShells(expectedLocale) {
   const cache = await caches.open(CACHE_VERSION);
-  await cache.addAll(PRECACHE);
-  const shells = await Promise.all([LANDING_SHELL, OFFLINE_SHELL].map((pathname) => fetchNavigationShell(pathname)));
+  // PRECACHE holds the localized manifest and does not depend on the shells, so both are fetched at once. Both settle
+  // before any failure is reported: no cache write may outlive this task in the offline-shell queue.
+  const [shellsResult, precacheResult] = await Promise.allSettled([
+    Promise.all([LANDING_SHELL, OFFLINE_SHELL].map((pathname) => fetchNavigationShell(pathname))),
+    cache.addAll(PRECACHE),
+  ]);
+  if (shellsResult.status === "rejected") throw shellsResult.reason;
+  if (precacheResult.status === "rejected") throw precacheResult.reason;
+  const shells = shellsResult.value;
   if (expectedLocale && shells.some((shell) => shell.locale !== expectedLocale))
     throw new Error("The fetched offline shells do not match the requested locale.");
-  const resources = [...new Set(shells.flatMap((shell) => shell.resources))];
+  const resources = await resourcesToRefresh(cache, [...new Set(shells.flatMap((shell) => shell.resources))]);
   await cache.addAll(resources);
   const previousShells = await Promise.all(shells.map(({ pathname }) => cache.match(pathname)));
   try {
@@ -35,6 +42,15 @@ async function precachePublicShells(expectedLocale) {
     );
     throw error;
   }
+}
+
+// Next.js names every /_next/static/ file after its content, so a cached copy never goes stale and is kept. Every other
+// resource, such as the manifest and the /pwa/ icons, is fetched again.
+async function resourcesToRefresh(cache, resources) {
+  const keptResponses = await Promise.all(
+    resources.map((href) => new URL(href).pathname.startsWith("/_next/static/") && cache.match(href)),
+  );
+  return resources.filter((_, index) => !keptResponses[index]);
 }
 
 async function fetchNavigationShell(pathname) {

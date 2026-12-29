@@ -732,6 +732,29 @@ test.describe("encrypted read-only offline PWA", () => {
     await expect
       .poll(() => page.evaluate(async () => (await caches.match("/offline"))?.text()))
       .toContain("Offline vault access");
+    const shellResources = await page.evaluate(async () => {
+      const shells = await Promise.all(
+        ["/", "/offline"].map(async (pathname) => (await caches.match(pathname))?.text()),
+      );
+      const referenced = shells
+        .flatMap((html) => [...(html ?? "").matchAll(/(?:src|href)=["']([^"']+)["']/g)])
+        .map((match) => new URL(match[1], location.origin))
+        .filter(
+          ({ origin, pathname }) =>
+            origin === location.origin &&
+            !pathname.endsWith(".map") &&
+            (pathname === "/manifest.webmanifest" ||
+              pathname.startsWith("/_next/static/") ||
+              pathname.startsWith("/pwa/")),
+        );
+      const cached = await Promise.all(referenced.map((url) => caches.match(url.href)));
+      return {
+        referenced: referenced.length,
+        missing: referenced.filter((_, index) => !cached[index]).map((url) => url.pathname),
+      };
+    });
+    expect(shellResources.referenced).toBeGreaterThan(0);
+    expect(shellResources.missing).toEqual([]);
     const legacyShells = await page.evaluate(async () => {
       const legacyCache = await caches.open("rhasia-scret-static-v0-locale-test");
       return Promise.all(
