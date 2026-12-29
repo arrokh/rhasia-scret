@@ -568,8 +568,13 @@ describe("PersonalVaultAccounts", () => {
     expect(localStorage.getItem("rhasia-scret:account-directory:v1:profile-1")).toContain('"vaultFilters":[]');
     expect(localStorage.getItem("rhasia-scret:account-directory:v1:profile-1")).not.toContain("personal-1");
     await act(async () => filterMenu?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    expect(filterMenu?.getAttribute("aria-expanded")).toBe("false");
+    // Radix returns focus to the closed menu's trigger on a later task. Focus arriving after the next non-modal menu
+    // opens counts as focus outside it and closes it again.
+    await act(async () => vi.waitFor(() => expect(document.activeElement).toBe(filterMenu)));
     const directoryMenu = container.querySelector<HTMLButtonElement>('[data-slot="account-directory-menu"]');
     await act(async () => directoryMenu?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    expect(directoryMenu?.getAttribute("aria-expanded")).toBe("true");
     const compactView = [...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
       (item) => item.textContent?.trim() === "Ringkas",
     );
