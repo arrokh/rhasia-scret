@@ -39,43 +39,15 @@ notes follow the [repository release process](docs/release-process.md).
 
 ### Changes
 
-- feat: add email-verified destructive Vault reset
-- [api][fix] Support RLS-enabled Sqitch baseline adoption (#398)
-- [vault][feat] Allow 4–128 character custom Vault Passphrases (#402)
-- [web][fix] Keep browser test listeners outside Linux ephemeral ports (#403)
-- build(deps): bump the workspace-dependencies group across 1 directory with 12 updates (#397)
-- build(deps): bump alpine from 3.25.0 to 3.25.1 in /apps/api (#399)
-- build(deps): bump node from 26.15.0-alpine3.24 to 26.15.1-alpine3.24 in /apps/web (#400)
-- build(deps): bump alpine from 3.25.0 to 3.25.1 in /apps/web (#401)
-- build(deps): bump the workspace-dependencies group with 7 updates (#406)
-- build(deps): bump three from 0.187.0 to 0.188.0 in the workspace-dependencies group (#407)
-- build(deps-dev): bump jsdom from 31.0.1 to 31.2.0 (#410)
-- build(deps): bump radix-ui from 1.8.3 to 1.9.0 (#408)
-- build(deps): bump next-intl from 4.16.4 to 4.17.3 (#409)
-- build(deps-dev): bump the workspace-dependencies group with 3 updates (#411)
-- [vault][fix] Recover Shared Vault invitation redemption (#405)
-- [landing][feat] Put vault CTAs in the header and make the intro reachable (#412)
-- [landing][perf] Show a 2D phone poster on mobile and load 3D lazily (#413)
-- [landing][fix] Move the phone with translate and add intro fail-safes (#414)
-- [landing][refactor] Split the landing scene into focused modules and compact the header (#415)
-- [landing][perf] Cut landing bytes 3–4× and align the layout (#416)
-- [landing][perf] Scope client messages per route and drop Three.js from phones (#417)
-- [web][perf] Tree-shake context barrels and trim the landing message scope (#418)
-- [landing][perf] Serve /landing as a static page with a hash-based CSP
-- build(deps): bump next-intl from 4.17.3 to 4.17.5 (#420)
-- build(deps): bump github.com/jackc/pgx/v5 from 5.13.0 to 5.14.0 in /apps/api in the go-modules group (#421)
-- [landing][fix] Find prerendered landing pages in the adapter route cache
-- [landing][fix] Scale the mobile phone poster correctly in Safari 18
-- build(deps): bump the workspace-dependencies group across 1 directory with 4 updates (#426)
-- [docs][landing] Record the ADR-0067 production verification
-- [i18n][fix] Read the locale cookie without regard to letter case
-- build(deps): bump github.com/oapi-codegen/runtime from 1.10.0 to 1.10.1 in /apps/api in the go-modules group (#431)
-- build(deps): bump @tanstack/react-query from 5.108.9 to 5.108.10 in the workspace-dependencies group (#429)
-- build(deps): bump radix-ui from 1.9.0 to 1.10.0 (#430)
-- [deps][fix] Keep overridden package pins in one pnpm catalog
-- [web][test] Wait for the closed filter menu to return focus
-- [web][perf] Refresh the offline shell faster on a locale switch
-- [web][perf] Link the landing device shaders off the main thread
+- Added an email-verified destructive Vault reset and custom Vault Passphrases from 4 to 128 characters.
+- Added support for adopting RLS-enabled Sqitch baselines and restored Shared Vault invitation redemption.
+- Improved landing-page navigation with more visible Vault actions and a reachable introduction.
+- Improved landing-page performance with a lightweight mobile poster, lazy-loaded 3D, route-scoped messages, and off-main-thread shader compilation.
+- Served `/landing` as static output with a hash-based Content Security Policy.
+- Improved landing motion reliability and fixed mobile poster sizing in Safari.
+- Refreshed the offline shell faster on locale changes and made locale-cookie reads case-insensitive.
+- Improved browser-test reliability by avoiding Linux ephemeral-port collisions and waiting for filter-menu focus to settle.
+- Updated workspace and API dependencies, container base images, and recorded the landing CSP production verification.
 
 ## [0.4.7]
 
