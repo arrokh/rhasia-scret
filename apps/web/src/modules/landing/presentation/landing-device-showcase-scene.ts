@@ -425,6 +425,15 @@ export async function initializeDeviceShowcase(
     ];
   });
 
+  // Link the device shaders before the first frame. With KHR_parallel_shader_compile the browser links them off the
+  // main thread, so the first render no longer blocks on it for about 100-200 ms. Without the extension this resolves
+  // after a short wait and the first render links them as before. A lost context never reports a linked program, so
+  // stop waiting then; onContextLost already hands over to the light image, and cleanup ends three's polling.
+  const contextLost = new Promise<void>((resolve) =>
+    webglRenderer.domElement.addEventListener("webglcontextlost", () => resolve(), { once: true }),
+  );
+  await Promise.race([webglRenderer.compileAsync(scene, camera), contextLost]);
+
   container.append(webglRenderer.domElement, cssRenderer.domElement);
 
   let width = 0;
