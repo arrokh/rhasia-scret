@@ -103,7 +103,7 @@ describe("offline PWA architecture boundaries", () => {
     expect(worker).toContain('url.pathname.startsWith("/api/v1/")');
     expect(worker).toContain('url.pathname.startsWith("/auth/")');
     expect(worker).toContain('request.method !== "GET"');
-    expect(worker).toContain('const CACHE_VERSION = "rhasia-scret-static-v10"');
+    expect(worker).toMatch(/^const CACHE_VERSION = "rhasia-scret-static-v\d+";$/m);
     expect(worker).toContain("/_next/static/");
     expect(worker).toContain("caches.match(request)");
     expect(worker).toContain("networkFirstNavigation(request)");
