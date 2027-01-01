@@ -6,6 +6,7 @@ Use this checklist for every production release. A checked repository item is no
 
 - [ ] HTTPS is forced and HSTS is present with the production preload policy.
 - [ ] Dynamic HTML/API responses contain a nonce-based CSP; static assets contain the restrictive fallback policy. Confirm production script policy has no `unsafe-inline` or `unsafe-eval`; allow only the documented Argon2id WebAssembly exception.
+- [ ] On the deployed domain, every inline `<script>` of a request-rendered page (`/sign-in`, `/offline`, a 404 page) carries the nonce of its CSP response header. `next start` copies proxy response headers onto the request, so local and CI runs cannot show a nonce that the proxy fails to pass to the renderer.
 - [ ] `frame-ancestors`, `X-Frame-Options`, `base-uri`, `form-action`, `object-src`, `Permissions-Policy`, `Referrer-Policy`, COOP, CORP, and `nosniff` are present on pages, APIs, manifest, service worker, and static assets.
 - [ ] `Cache-Control: no-store, private` is present on API/auth responses. No user-specific HTML, source maps, API responses, cookies, or auth responses are in Cache Storage.
 - [ ] API request logs contain only opaque request IDs, route/method/status/duration, and sanitized event types; bodies, query values, cookies, authorization headers, ciphertext, PII, and provider payloads are redacted.

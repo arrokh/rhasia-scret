@@ -1,4 +1,4 @@
-const CACHE_VERSION = "rhasia-scret-static-v9";
+const CACHE_VERSION = "rhasia-scret-static-v10";
 const OWNED_CACHE_PREFIX = "rhasia-scret-static-";
 const LANDING_SHELL = "/";
 const LANDING_ROUTE = "/landing";

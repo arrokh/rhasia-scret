@@ -21,12 +21,13 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Permitted-Cross-Domain-Policies": "none",
 };
 
-function applySecurityHeaders(response: NextResponse, request: NextRequest, nonce: string): NextResponse {
+function applySecurityHeaders(
+  response: NextResponse,
+  request: NextRequest,
+  contentSecurityPolicy: string,
+): NextResponse {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
-  response.headers.set(
-    "Content-Security-Policy",
-    createContentSecurityPolicy(request.nextUrl.pathname, { nonce }, process.env),
-  );
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy);
   if (
     request.nextUrl.pathname.startsWith("/api/") ||
     request.nextUrl.pathname.startsWith("/auth/") ||
@@ -49,14 +50,21 @@ function isEmailVerifiedResetConfirmationRequest(request: NextRequest): boolean 
 export function createAuthProxy(verifySession: VerifySession = createIdentityProxyVerifier()) {
   return async function authProxy(request: NextRequest) {
     const nonce = btoa(crypto.randomUUID());
+    const contentSecurityPolicy = createContentSecurityPolicy(request.nextUrl.pathname, { nonce }, process.env);
     const requestHeaders = new Headers(request.headers);
     requestHeaders.delete(localeOverrideRequestHeader);
     requestHeaders.set("x-nonce", nonce);
+    // Next.js reads the nonce for its scripts from this request header, not from `x-nonce` or the response CSP.
+    requestHeaders.set("Content-Security-Policy", contentSecurityPolicy);
     const requestWithNonce = { headers: requestHeaders };
     // `/landing` is prerendered per locale under internal paths reached only through its rewrite (ADR-0067).
     if (isInternalLocaleVariantPath(request.nextUrl.pathname)) {
       const notFoundPage = new URL(INTERNAL_PATH_NOT_FOUND_TARGET, request.url);
-      return applySecurityHeaders(NextResponse.rewrite(notFoundPage, { request: requestWithNonce }), request, nonce);
+      return applySecurityHeaders(
+        NextResponse.rewrite(notFoundPage, { request: requestWithNonce }),
+        request,
+        contentSecurityPolicy,
+      );
     }
     let response = NextResponse.next({ request: requestWithNonce });
     let hasSession = false;
@@ -82,7 +90,7 @@ export function createAuthProxy(verifySession: VerifySession = createIdentityPro
       const redirect = NextResponse.redirect(new URL(target, request.url));
       for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
       redirect.headers.set("server-timing", serverTiming);
-      return applySecurityHeaders(redirect, request, nonce);
+      return applySecurityHeaders(redirect, request, contentSecurityPolicy);
     }
     if (
       !hasSession &&
@@ -91,10 +99,10 @@ export function createAuthProxy(verifySession: VerifySession = createIdentityPro
     ) {
       const redirect = redirectToSignIn(request, response, configurationError ? "configuration_error" : "required");
       redirect.headers.set("server-timing", serverTiming);
-      return applySecurityHeaders(redirect, request, nonce);
+      return applySecurityHeaders(redirect, request, contentSecurityPolicy);
     }
     response.headers.set("server-timing", serverTiming);
-    return applySecurityHeaders(response, request, nonce);
+    return applySecurityHeaders(response, request, contentSecurityPolicy);
   };
 }
 
