@@ -32,7 +32,7 @@ function resolvedPackageVersion(consumerRequire, dependency) {
 
 test("open Dependabot advisories resolve to patched dependency versions", () => {
   assert.equal(resolvedPackageVersion(eslintRequire, "cross-spawn"), "7.1.2");
-  assert.equal(resolvedPackageVersion(eslintRequire, "minimatch"), "11.0.10");
+  assert.equal(resolvedPackageVersion(eslintRequire, "minimatch"), "11.0.31");
 
   const lockfile = fs.readFileSync(new URL("../pnpm-lock.yaml", import.meta.url), "utf8");
   assert.doesNotMatch(lockfile, /^  terser@5\.51\.2:/m);
