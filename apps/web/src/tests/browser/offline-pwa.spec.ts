@@ -349,7 +349,7 @@ test.describe("encrypted read-only offline PWA", () => {
           return [name, results.map((result) => Boolean(result))] as const;
         }),
       );
-      const currentName = names.find((name) => name.endsWith("-v9"));
+      const currentName = names.find((name) => /-v\d+$/.test(name));
       const marker = currentName
         ? await (await caches.open(currentName)).match("/__rhasia-offline-shell-refresh-in-progress")
         : null;

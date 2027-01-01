@@ -155,6 +155,45 @@ describe("authentication proxy contract", () => {
     expect(response.headers.get("x-middleware-request-x-next-intl-locale")).toBeNull();
   });
 
+  // Next.js reads the nonce for its scripts from the CSP request header. `next start` copies proxy response headers onto
+  // the request, which hides a missing one; Vercel does not.
+  it.each(["/sign-in", "/vaults", "/vaults/recovery/confirm", "/id/landing"])(
+    "gives the renderer of %s the same CSP as the browser",
+    async (path) => {
+      const response = await createAuthProxy(async () => true)(request(path));
+      const policy = response.headers.get("content-security-policy");
+
+      expect(policy).toContain(`'nonce-${response.headers.get("x-middleware-request-x-nonce")}'`);
+      expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(policy);
+      expect(response.headers.get("x-middleware-override-headers")?.split(",")).toContain("content-security-policy");
+    },
+  );
+
+  it("keeps the renderer CSP when session verification refreshes cookies", async () => {
+    const response = await createAuthProxy(async (_request, setAuthCookies) => {
+      setAuthCookies([{ name: "session", value: "refreshed", options: { path: "/", httpOnly: true } }]);
+      return true;
+    })(request("/vaults"));
+
+    expect(response.cookies.get("session")?.value).toBe("refreshed");
+    expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(
+      response.headers.get("content-security-policy"),
+    );
+  });
+
+  it("replaces a CSP request header sent by the client", async () => {
+    const response = await createAuthProxy(async () => false)(
+      new NextRequest("https://vault.example.test/sign-in", {
+        headers: { "content-security-policy": "script-src 'nonce-Y2xpZW50'" },
+      }),
+    );
+
+    expect(response.headers.get("x-middleware-request-content-security-policy")).toBe(
+      response.headers.get("content-security-policy"),
+    );
+    expect(response.headers.get("content-security-policy")).not.toContain("Y2xpZW50");
+  });
+
   it("allows analytics CSP sources only on exact configured public pages", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "phc_test_project_token");
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://analytics.example.test");
